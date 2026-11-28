@@ -13,6 +13,8 @@ import { PlanDescription } from "@/components/PlanDescription";
 import { GiftPlanButton } from "@/components/GiftPlanButton";
 import { PlanDevisButton } from "@/components/PlanDevisButton";
 import { PlanDevisTeaser } from "@/components/PlanDevisTeaser";
+import { Etape1Button, TwoStepDetails, TwoStepOffer, TwoStepTimeline, twoStepFaq } from "@/components/TwoStepOffer";
+import { etape1Price } from "@/lib/etapes";
 import { LocalAnchor, LocalPriceText } from "@/components/LocalPrice";
 import { ProjectOffer, projectFaq, projectStartLink } from "@/components/ProjectOffer";
 import { planProductId } from "@/lib/chariow";
@@ -78,7 +80,8 @@ const PREMIUM_CONTENT = [
 
 export default async function PlanPage({ params, searchParams }: Props) {
   // Aperçu de la nouvelle présentation (sans offre « plan et devis ») : ?apercu=fiche2, à valider par Tao.
-  const fiche2 = (await searchParams)?.apercu === "fiche2";
+  const apercu = (await searchParams)?.apercu;
+  const fiche2 = apercu === "fiche2";
   const plan = await getPublicPlan((await params).slug);
   if (!plan) notFound();
   const [similar, planCount, downloads, teaser] = await Promise.all([
@@ -90,8 +93,10 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const budget = formatBudgetRange(plan.budgetMin, plan.budgetMax);
   const offer = customPlanOffer(plan.category);
   // Offre « plan et devis » du modèle, puis plans complets : visible seulement si OFFRE_PROJET = "1" (aperçu), et pour une villa ou un duplex.
-  const project = !fiche2 && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
-  const faq = project ? projectFaq({ plan, offer: project, planCount }) : null;
+  // Fiche en 2 étapes (aperçu ?apercu=etapes, à valider par Tao) : plan et devis à 19 000, puis plans complets à prix réduit.
+  const etapes = apercu === "etapes" && offer ? offer : null;
+  const project = !fiche2 && !etapes && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
+  const faq = etapes ? twoStepFaq({ plan, offer: etapes }) : project ? projectFaq({ plan, offer: project, planCount }) : null;
   const online = Boolean(project && planProductId());
   const images = [plan.coverImage, ...plan.renders.filter((r) => r !== plan.coverImage)].filter(Boolean);
   const categoryPath = cataloguePath(plan.category);
@@ -135,7 +140,9 @@ export default async function PlanPage({ params, searchParams }: Props) {
               Avant : budget, résumé et 7 caractéristiques passaient avant l'offre (carte à ~2,4 écrans, bouton à ~3,3) ;
               5,5 % des visiteurs ouvraient le formulaire (PostHog, 7-9 nov.). Le détail technique vient après.
             */}
-            {project ? (
+            {etapes ? (
+              <TwoStepOffer plan={plan} offer={etapes} />
+            ) : project ? (
               <ProjectOffer
                 plan={plan}
                 offer={project}
@@ -180,6 +187,20 @@ export default async function PlanPage({ params, searchParams }: Props) {
             )}
           </div>
         </div>
+
+        {etapes && teaser ? (
+          <PlanDevisTeaser
+            slug={plan.slug}
+            code={plan.code}
+            teaser={teaser}
+            title="Étape 1 : ce que vous téléchargez"
+            intro={`Le plan coté et le devis poste par poste du modèle ${plan.code}. Ce n'est pas encore le dossier pour construire : c'est l'étape 2.`}
+            lockLabel="Dans votre plan et devis"
+            showCatalogueLink={false}
+          />
+        ) : null}
+        {etapes ? <TwoStepTimeline /> : null}
+        {etapes ? <TwoStepDetails plan={plan} offer={etapes} /> : null}
 
         {project ? (
           <section className="mt-12">
@@ -234,7 +255,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
           ) : null}
         </section>
 
-        {!faq && teaser ? <PlanDevisTeaser slug={plan.slug} code={plan.code} teaser={teaser} /> : null}
+        {!faq && !etapes && teaser ? <PlanDevisTeaser slug={plan.slug} code={plan.code} teaser={teaser} /> : null}
 
         {similar.length > 0 ? (
           <section className="mt-16">
@@ -245,7 +266,15 @@ export default async function PlanPage({ params, searchParams }: Props) {
       </div>
 
       <StickyOfferBar>
-        {project && planGiftEnabled() ? (
+        {etapes ? (
+          <div className="flex items-center gap-3">
+            <p className="shrink-0 leading-tight">
+              <span className="block font-heading text-lg font-extrabold tabular-nums">{formatFcfa(etape1Price())}</span>
+              <span className="block text-[11px] text-muted">Étape 1 · plan et devis</span>
+            </p>
+            <Etape1Button plan={plan} ctaId="plan_etape1_sticky" className="btn-cta w-full py-3 text-base" />
+          </div>
+        ) : project && planGiftEnabled() ? (
           <GiftPlanButton plan={plan} label="Recevoir gratuitement le plan et devis" ctaId="plan_cadeau_sticky" className="btn-cta w-full py-3.5" />
         ) : project ? (
           <>
@@ -273,7 +302,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
         )}
       </StickyOfferBar>
       {/* Offre à l'unité : la fiche est la page de vente du modèle, sans bandeau du catalogue en bas. */}
-      {project && !planGiftEnabled() ? null : (
+      {etapes || (project && !planGiftEnabled()) ? null : (
         <div className="mt-16">
           <CtaCatalogue ctaId="plan_band" title={project ? "Vous hésitez encore entre plusieurs modèles ?" : undefined} />
         </div>
