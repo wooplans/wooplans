@@ -15,9 +15,6 @@ import { whatsappLink } from "@/lib/site";
 
 type Plan = { slug: string; code: string; name: string; category: string };
 
-/** Ce que contient le PDF de l'étape 1 (même document que le plan et devis vendu jusqu'ici). */
-const ETAPE1_ITEMS = ["Le plan avec les dimensions de chaque pièce", "Le coût de construction, poste par poste", "La taille de terrain qu'il vous faut"];
-
 function amount(value: number) {
   return new Intl.NumberFormat("fr-FR").format(value).replace(/ | /g, " ");
 }
@@ -35,50 +32,32 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
   );
 }
 
-/** Carte d'achat du haut de la fiche : l'étape 1 (prix, bouton), l'étape 2 en une ligne. */
+/** Carte d'achat du haut de la fiche, allégée : ce qu'on reçoit en une ligne, le prix, le bouton ; l'étape 2 en une ligne. */
 export function TwoStepOffer({ plan, offer }: { plan: Plan; offer: CustomPlanOffer }) {
   const step2 = etape2Offer(plan.category, offer.price);
   return (
-    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-highlight bg-highlight/10 p-4 sm:p-5">
-      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Étape 1 · disponible tout de suite</p>
-      <h2 className="mt-1 text-xl font-extrabold leading-tight tracking-tight">Recevez le plan et le devis de cette maison</h2>
-
-      <ul className="mt-3 space-y-2 text-[15px] leading-snug">
-        {ETAPE1_ITEMS.map((item) => (
-          <li key={item} className="flex gap-2.5">
-            <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-bold text-white" aria-hidden>
-              ✓
-            </span>
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-4 text-center">
-        <p className="font-heading text-[34px] font-extrabold leading-none tabular-nums">
-          {amount(etape1Price())} <span className="text-base font-bold">FCFA</span>
-        </p>
-        <p className="mt-1 text-xs text-muted">Paiement unique · PDF sur votre téléphone</p>
-        {/* Repère de la barre fixe du bas : elle n'apparaît qu'une fois ce bouton dépassé (StickyOfferBar). */}
-        <div id="offre-bouton" className="mt-3">
-          <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-4 text-[17px]" />
+    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border border-outline bg-surface p-4 shadow-sm sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-extrabold leading-tight tracking-tight">Plan et devis de cette maison</h2>
+          <p className="mt-0.5 text-sm text-foreground/70">Plan coté et coût de construction poste par poste, en PDF.</p>
         </div>
-        <PaymentMethods className="mt-2.5 justify-center" />
-        <p className="mt-2 text-[13px] text-foreground/75">Envoyé aussi sur votre WhatsApp</p>
+        <span className="shrink-0 rounded-full bg-highlight/25 px-2.5 py-1 text-[11px] font-bold text-primary">Étape 1</span>
       </div>
-
-      {/* Étape 2 : annoncée en une ligne, facultative, prix connu d'avance. */}
+      <p className="mt-3 font-heading text-[30px] font-extrabold leading-none tabular-nums">
+        {amount(etape1Price())} <span className="text-base font-bold">FCFA</span>
+      </p>
+      {/* Repère de la barre fixe du bas. */}
+      <div id="offre-bouton" className="mt-3">
+        <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
+      </div>
+      <PaymentMethods className="mt-2.5 justify-center" />
       {step2 ? (
-        <div className="mt-4 flex items-start gap-3 rounded-xl border border-dashed border-muted/60 bg-surface px-3 py-2.5">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-dashed border-muted text-xs font-bold text-muted" aria-hidden>
-            2
-          </span>
-          <p className="text-[13px] leading-snug text-foreground/80">
-            <strong className="text-foreground">Ensuite, si vous voulez :</strong> nous adaptons cette maison à votre terrain et à vos envies. Plans
-            complets pour <strong className="whitespace-nowrap text-foreground">{formatFcfa(step2.price)}</strong>{" "}
-            <span className="whitespace-nowrap text-foreground/50 line-through">{formatFcfa(step2.fullPrice)}</span>
-          </p>
-        </div>
+        <p className="mt-3 border-t border-outline pt-3 text-[13px] leading-snug text-foreground/75">
+          <span className="font-semibold text-foreground">Étape 2, si vous voulez :</span> plans complets adaptés à votre terrain,{" "}
+          <strong className="whitespace-nowrap text-foreground">{formatFcfa(step2.price)}</strong>{" "}
+          <span className="whitespace-nowrap text-foreground/45 line-through">{formatFcfa(step2.fullPrice)}</span>
+        </p>
       ) : null}
     </div>
   );

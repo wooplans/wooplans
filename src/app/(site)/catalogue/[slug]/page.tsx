@@ -5,6 +5,7 @@ import { CatalogueBonus } from "@/components/CatalogueBonus";
 import { CtaCatalogue } from "@/components/CtaCatalogue";
 import { PlanGrid } from "@/components/PlanCard";
 import { PlanGallery } from "@/components/PlanGallery";
+import { MasonryGallery } from "@/components/MasonryGallery";
 import { PlanSpecs } from "@/components/PlanSpecs";
 import { Faq, FaqJsonLd } from "@/components/Faq";
 import { Testimonials } from "@/components/Testimonials";
@@ -128,25 +129,23 @@ export default async function PlanPage({ params, searchParams }: Props) {
         <script dangerouslySetInnerHTML={{ __html: `try{sessionStorage.setItem(${JSON.stringify(FOCUS_STORAGE_KEY)},"1");document.documentElement.setAttribute("data-focus","1")}catch(e){}` }} />
         <div className="container-page pb-10 pt-3 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr] lg:gap-10">
-            <PlanGallery images={images} alt={planImageAlt(plan)} />
+            <MasonryGallery images={images} alt={planImageAlt(plan)} slug={plan.slug} />
             <div>
               <p className="eyebrow">Réf. {plan.code}</p>
               <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight md:text-4xl">
                 {CATEGORY_LABELS[plan.category]} {plan.bedrooms} chambres · {plan.surfaceTotal} m²
               </h1>
-              <ul className="mt-2.5 flex flex-wrap gap-1.5 text-[13px] font-medium">
+              <p className="mt-1.5 text-sm text-foreground/70">
                 {[
                   levelsLabel(plan.levels),
                   plan.bathrooms ? `${plan.bathrooms} salles de bain` : null,
                   plan.landWidth && plan.landDepth ? `Terrain ${String(plan.landWidth).replace(".", ",")} × ${String(plan.landDepth).replace(".", ",")} m` : null,
                 ]
                   .filter(Boolean)
-                  .map((c) => (
-                    <li key={c} className="rounded-full border border-outline bg-surface px-2.5 py-1">{c}</li>
-                  ))}
-              </ul>
+                  .join(" · ")}
+              </p>
               {budget ? (
-                <p className="mt-3 text-[15px] leading-snug">
+                <p className="mt-2 text-[15px] leading-snug">
                   Coût de construction estimé : <strong className="whitespace-nowrap text-primary">{budget}</strong>
                 </p>
               ) : null}
@@ -200,7 +199,8 @@ export default async function PlanPage({ params, searchParams }: Props) {
           ) : null}
         </div>
 
-        <StickyOfferBar>
+        {/* Barre visible dès que le bouton de la carte n'est pas à l'écran : la mosaïque le pousse sous le premier écran. */}
+        <StickyOfferBar whenButtonHidden>
           <div className="flex items-center gap-3">
             <p className="shrink-0 leading-tight">
               <span className="block font-heading text-lg font-extrabold tabular-nums">{formatFcfa(etape1Price())}</span>
