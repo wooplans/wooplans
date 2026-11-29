@@ -5,6 +5,9 @@ import { getUpsellPlans } from "@/lib/plans";
 import { INTENT_COOKIE } from "@/lib/session";
 import { UPSELL, UPSELL_CTA_ID, upsellDeadline } from "@/lib/upsell";
 import { offreById } from "@/lib/offres";
+import { customPlanOffer } from "@/lib/custom-plans";
+import { etape2Offer } from "@/lib/etapes";
+import { whatsappLink } from "@/lib/site";
 import { paymentStatusEvent, processWajubPayment, retrieveWajubPayment, wajubConfigured } from "@/lib/wajub";
 
 /**
@@ -43,9 +46,19 @@ export async function GET(request: NextRequest) {
   // Offre « plan et devis + Catalogue Premium offert » : accès Premium (code), le modèle est dans les fiches PDF.
   const offre = intent.offer ? offreById(intent.offer) : null;
 
+  // Fiche en 2 étapes : l'acheteur de l'étape 1 voit la suite (plans complets à prix réservé), pas l'offre aux clients.
+  const etape2Prices = plan && intent.ctaId === "plan_etape1" ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
+  const etape2 =
+    plan && etape2Prices
+      ? {
+          ...etape2Prices,
+          whatsapp: whatsappLink(`Bonjour WOOPLANS, j'ai acheté le plan et devis du modèle ${plan.code}. Je veux passer aux plans complets. Voici mes modifications :`),
+        }
+      : null;
+
   // Offre aux clients : 24 h après le paiement, modèles proches de celui acheté.
   let upsell = null;
-  if (plan && !offre && intent.status === "paid") {
+  if (plan && !offre && !etape2 && intent.status === "paid") {
     const sale = intent.saleId ? await getDb().query.sales.findFirst({ where: eq(schema.sales.chariowSaleId, intent.saleId), columns: { occurredAt: true } }) : null;
     const plans = await getUpsellPlans(plan.slug, 4).catch(() => []);
     upsell = {
@@ -76,6 +89,7 @@ export async function GET(request: NextRequest) {
       code: revealable && !offre ? intent.revealCode : null,
       plan: plan ? { slug: plan.slug, code: plan.code, name: plan.name } : null,
       offre: offre ? { id: offre.id, price: offre.price } : null,
+      etape2,
       download: plan && !offre && intent.status === "paid" ? `/api/plan-devis/${intent.id}` : null,
     },
     { headers: { "Cache-Control": "no-store" } },
