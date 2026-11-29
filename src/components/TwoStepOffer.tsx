@@ -7,7 +7,7 @@ import { formatFcfa } from "@/lib/plans";
 import { whatsappLink } from "@/lib/site";
 
 /**
- * Fiche modèle en 2 étapes (aperçu ?apercu=etapes, idée de Tao du 28 nov. 2026), pour un visiteur froid venu d'une
+ * Fiche modèle en 2 étapes (idée de Tao du 28 nov. 2026, en ligne le 29 nov.), pour un visiteur froid venu d'une
  * pub Facebook, sur mobile. Une seule décision sur la page : télécharger le plan et devis (étape 1). L'étape 2
  * (plans complets, prix réduit pour les acheteurs de l'étape 1) est annoncée en une ligne, facultative, pour que
  * l'acheteur sache dès l'achat qu'il y a une suite (sur 90 jours, aucun acheteur du plan et devis seul n'était revenu)

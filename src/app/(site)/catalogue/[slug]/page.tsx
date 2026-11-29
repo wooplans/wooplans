@@ -96,8 +96,9 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const budget = formatBudgetRange(plan.budgetMin, plan.budgetMax);
   const offer = customPlanOffer(plan.category);
   // Offre « plan et devis » du modèle, puis plans complets : visible seulement si OFFRE_PROJET = "1" (aperçu), et pour une villa ou un duplex.
-  // Fiche en 2 étapes (aperçu ?apercu=etapes, à valider par Tao) : plan et devis à 19 000, puis plans complets à prix réduit.
-  const etapes = apercu === "etapes" && offer ? offer : null;
+  // Fiche en 2 étapes (mise en ligne par Tao le 29 nov. 2026) pour toute villa et tout duplex : plan et devis à 19 000,
+  // puis plans complets à prix réservé. L'ancienne fiche reste visible avec ?apercu=ancienne (comparaison).
+  const etapes = apercu !== "ancienne" && !fiche2 && offer ? offer : null;
   const project = !fiche2 && !etapes && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
   const faq = etapes ? twoStepFaq({ plan, offer: etapes }) : project ? projectFaq({ plan, offer: project, planCount }) : null;
   const online = Boolean(project && planProductId());
@@ -118,7 +119,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
   };
 
   /*
-    Fiche en 2 étapes (aperçu ?apercu=etapes) : page d'atterrissage d'une pub Facebook, lue sur mobile par un visiteur
+    Fiche en 2 étapes : page d'atterrissage d'une pub Facebook, lue sur mobile par un visiteur
     qui ne connaît pas WOOPLANS. Une seule décision (le plan et devis), dans l'ordre : la maison, son coût, l'offre,
     la preuve (témoignages), le déroulé, le détail, les questions. Pas de fil d'Ariane ni de bandeau du catalogue.
   */

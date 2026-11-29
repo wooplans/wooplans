@@ -1,7 +1,7 @@
 import etapes from "../config/etapes.json" with { type: "json" };
 
 /**
- * Fiche modèle en 2 étapes (aperçu ?apercu=etapes) : 1) le plan et devis du modèle, téléchargé tout de suite ;
+ * Fiche modèle en 2 étapes (toutes les villas et duplex depuis le 29 nov. 2026) : 1) le plan et devis du modèle, téléchargé tout de suite ;
  * 2) les plans complets personnalisés, à un prix réduit pour qui a fait l'étape 1. Source : src/config/etapes.json.
  */
 export type EtapeCategory = keyof typeof etapes.etape2;
