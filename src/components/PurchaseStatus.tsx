@@ -7,6 +7,7 @@ import projet from "@/config/projet.json";
 import { pixelPurchase } from "@/lib/pixel";
 import { confirmBuyer } from "@/components/PromoCode";
 import { UpsellOffer, type UpsellData } from "@/components/UpsellOffer";
+import { etape1Price } from "@/lib/etapes";
 
 type Status = {
   status: "unknown" | "started" | "paid" | "failed" | "abandoned";
@@ -21,7 +22,31 @@ type Status = {
   upsell?: UpsellData | null;
   /** Offre « plan et devis + Catalogue Premium offert » : accès Premium, le modèle est dans les fiches PDF. */
   offre?: { id: string; price: number } | null;
+  /** Fiche en 2 étapes : prix réservé des plans complets pour cet acheteur de l'étape 1. */
+  etape2?: { price: number; fullPrice: number; saving: number } | null;
 };
+
+const fcfa = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ")} FCFA`;
+
+/** Après l'étape 1 : ce qui suit (plans complets au prix réservé), pour information, sans bouton (décision de Tao). */
+function Etape2Next({ etape2 }: { etape2: NonNullable<Status["etape2"]> }) {
+  return (
+    <div className="mt-10 rounded-2xl border border-outline bg-background p-5 text-left">
+      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-primary">Étape 2 · quand vous êtes prêt</p>
+      <h2 className="mt-1 text-lg font-extrabold leading-snug">Vos plans complets, adaptés à votre terrain</h2>
+      <ol className="mt-3 space-y-1.5 text-sm text-foreground/80">
+        <li>1. Étudiez le plan et le devis en famille.</li>
+        <li>2. Notez ce que vous voulez changer : une chambre en plus, un garage, la taille de votre terrain…</li>
+        <li>3. Envoyez vos modifications à nos architectes : ils réalisent vos plans complets.</li>
+      </ol>
+      <p className="mt-4 flex flex-wrap items-baseline gap-x-2">
+        <span className="font-heading text-2xl font-extrabold">{fcfa(etape2.price)}</span>
+        <span className="text-sm text-foreground/50 line-through">{fcfa(etape2.fullPrice)}</span>
+        <span className="text-sm font-semibold text-primary">prix réservé aux acheteurs du plan et devis</span>
+      </p>
+    </div>
+  );
+}
 
 /** Lien de connexion qui mène aux fiches PDF (email pré-rempli). */
 function loginToDownloads(email: string | null) {
@@ -68,7 +93,7 @@ export function PurchaseStatus({ intentId, pixelId }: { intentId?: string; pixel
           // content_ids = code du modèle : Meta voit quel modèle se vend, campagne par campagne.
           const code = json.plan?.code;
           pixelPurchase(pixelId, key, {
-            value: projet.price,
+            value: json.etape2 ? etape1Price() : projet.price,
             currency: "XAF",
             content_name: `Plan et devis ${code ?? ""}`.trim(),
             ...(code ? { content_ids: [code], content_type: "product" } : {}),
@@ -107,7 +132,7 @@ export function PurchaseStatus({ intentId, pixelId }: { intentId?: string; pixel
           est aussi envoyé par email.
         </p>
         <a href={data.download} className="btn-cta mt-8 px-8 py-4 text-base">Télécharger mon plan et devis</a>
-        {data.upsell ? <UpsellOffer upsell={data.upsell} /> : null}
+        {data.etape2 ? <Etape2Next etape2={data.etape2} /> : data.upsell ? <UpsellOffer upsell={data.upsell} /> : null}
       </div>
     );
   }
