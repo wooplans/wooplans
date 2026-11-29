@@ -1,4 +1,5 @@
 import { and, count, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql, sum, type SQL } from "drizzle-orm";
+import { etape1Price, etape1ProductId } from "@/lib/etapes";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { getDb, schema } from "@/db";
 import { channelOf, type Channel } from "@/lib/attribution";
@@ -28,13 +29,14 @@ function planDevisProductId() {
  * plan et devis seul (14 900). Le reste des ventes (page de vente /catalogue-premium) est le Catalogue Premium seul.
  */
 function ficheProductIds() {
-  return [planDevisProductId(), ...offreProductIds().keys()];
+  return [planDevisProductId(), etape1ProductId() || "__aucune_etape1__", ...offreProductIds().keys()];
 }
 
 /** Libellé d'une vente selon son produit : offre (39k…), plan et devis seul, ou catalogue seul. */
 export function saleOffer(productId: string): { key: string; label: string; fiche: boolean } {
   const offre = offreProductIds().get(productId);
   if (offre) return { key: offre.id, label: `Plan et devis + catalogue offert · ${offre.price.toLocaleString("fr-FR")} FCFA`, fiche: true };
+  if (productId === etape1ProductId()) return { key: "etape1", label: `Plan et devis · étape 1 · ${etape1Price().toLocaleString("fr-FR")} FCFA`, fiche: true };
   if (productId === planDevisProductId()) return { key: "plan_seul", label: "Plan et devis seul (ancienne offre)", fiche: true };
   if (productId === guideId()) return { key: "guide", label: "Guide des maisons · 1 900 FCFA", fiche: false };
   if (productId === extraitId()) return { key: "extrait", label: "Extrait du catalogue · 1 900 FCFA", fiche: false };

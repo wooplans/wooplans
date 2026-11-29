@@ -232,7 +232,10 @@ export function planDevisEmail(params: {
   planCode: string;
   downloadUrl: string;
   upsell?: UpsellEmail | null;
+  /** Fiche en 2 étapes : prix réduit des plans complets (étape 2) pour cet acheteur, rappelé dans l'email. */
+  etape2Price?: number | null;
 }) {
+  const etape2 = params.etape2Price ? `${params.etape2Price.toLocaleString("fr-FR").replace(/ | /g, " ")} FCFA` : null;
   const subject = params.upsell
     ? `Votre plan et devis ${params.planCode} + votre code ${params.upsell.code} (24 h)`
     : `Votre plan et devis du modèle ${params.planCode}`;
@@ -242,8 +245,13 @@ export function planDevisEmail(params: {
 ${button(params.downloadUrl, "Télécharger mon plan et devis")}
 <p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Le document est marqué à votre nom.</p>
 ${params.upsell ? upsellBlock(params.upsell) : ""}
-<p style="margin-top:24px;font-weight:700">Des modifications à faire ?</p>
-<p>Écrivez à nos architectes sur WhatsApp : une chambre en plus, un garage, la taille de votre terrain… Ils adaptent ce modèle à votre terrain et réalisent vos plans complets, à prix fixe. La dernière partie de votre PDF détaille tout ce qui est livré.</p>
+${
+    etape2
+      ? `<p style="margin-top:24px;font-weight:700">Étape 2 : vos plans complets à ${etape2}</p>
+<p>Étudiez le plan en famille et notez ce que vous voulez changer : une chambre en plus, un garage, la taille de votre terrain… Envoyez-le à nos architectes sur WhatsApp : ils adaptent ce modèle et réalisent vos plans complets. En tant qu'acheteur du plan et devis, vous les payez ${etape2}.</p>`
+      : `<p style="margin-top:24px;font-weight:700">Des modifications à faire ?</p>
+<p>Écrivez à nos architectes sur WhatsApp : une chambre en plus, un garage, la taille de votre terrain… Ils adaptent ce modèle à votre terrain et réalisent vos plans complets, à prix fixe. La dernière partie de votre PDF détaille tout ce qui est livré.</p>`
+  }
 ${button(whatsapp, "Discuter sur WhatsApp")}`);
   const text = [
     hello,
@@ -252,7 +260,9 @@ ${button(whatsapp, "Discuter sur WhatsApp")}`);
     "Ce lien est personnel. Le document est marqué à votre nom.",
     ...(params.upsell ? [upsellText(params.upsell)] : []),
     `Des modifications à faire ? Écrivez à nos architectes sur WhatsApp : ${whatsapp}`,
-    "Nos architectes adaptent ce modèle à votre terrain et réalisent vos plans complets, à prix fixe : tout est détaillé dans votre PDF.",
+    etape2
+      ? `Étape 2 : nos architectes adaptent ce modèle à votre terrain et réalisent vos plans complets. En tant qu'acheteur du plan et devis, vous les payez ${etape2}.`
+      : "Nos architectes adaptent ce modèle à votre terrain et réalisent vos plans complets, à prix fixe : tout est détaillé dans votre PDF.",
   ].join("\n\n");
   return { subject, html, text };
 }

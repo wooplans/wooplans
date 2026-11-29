@@ -5,14 +5,19 @@ import { CatalogueBonus } from "@/components/CatalogueBonus";
 import { CtaCatalogue } from "@/components/CtaCatalogue";
 import { PlanGrid } from "@/components/PlanCard";
 import { PlanGallery } from "@/components/PlanGallery";
+import { MasonryGallery } from "@/components/MasonryGallery";
 import { PlanSpecs } from "@/components/PlanSpecs";
 import { Faq, FaqJsonLd } from "@/components/Faq";
 import { Testimonials } from "@/components/Testimonials";
+import { TESTIMONIALS_PLAN_DEVIS } from "@/lib/testimonials";
 import { StickyOfferBar } from "@/components/StickyOfferBar";
 import { PlanDescription } from "@/components/PlanDescription";
 import { GiftPlanButton } from "@/components/GiftPlanButton";
 import { PlanDevisButton } from "@/components/PlanDevisButton";
 import { PlanDevisTeaser } from "@/components/PlanDevisTeaser";
+import { Etape1Button, TwoStepOffer, TwoStepTimeline, twoStepFaq } from "@/components/TwoStepOffer";
+import { etape1Price } from "@/lib/etapes";
+import { FOCUS_STORAGE_KEY } from "@/lib/focus-mode";
 import { LocalAnchor, LocalPriceText } from "@/components/LocalPrice";
 import { ProjectOffer, projectFaq, projectStartLink } from "@/components/ProjectOffer";
 import { planProductId } from "@/lib/chariow";
@@ -78,7 +83,8 @@ const PREMIUM_CONTENT = [
 
 export default async function PlanPage({ params, searchParams }: Props) {
   // Aperçu de la nouvelle présentation (sans offre « plan et devis ») : ?apercu=fiche2, à valider par Tao.
-  const fiche2 = (await searchParams)?.apercu === "fiche2";
+  const apercu = (await searchParams)?.apercu;
+  const fiche2 = apercu === "fiche2";
   const plan = await getPublicPlan((await params).slug);
   if (!plan) notFound();
   const [similar, planCount, downloads, teaser] = await Promise.all([
@@ -90,8 +96,11 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const budget = formatBudgetRange(plan.budgetMin, plan.budgetMax);
   const offer = customPlanOffer(plan.category);
   // Offre « plan et devis » du modèle, puis plans complets : visible seulement si OFFRE_PROJET = "1" (aperçu), et pour une villa ou un duplex.
-  const project = !fiche2 && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
-  const faq = project ? projectFaq({ plan, offer: project, planCount }) : null;
+  // Fiche en 2 étapes (mise en ligne par Tao le 29 nov. 2026) pour toute villa et tout duplex : plan et devis à 19 000,
+  // puis plans complets à prix réservé. L'ancienne fiche reste visible avec ?apercu=ancienne (comparaison).
+  const etapes = apercu !== "ancienne" && !fiche2 && offer ? offer : null;
+  const project = !fiche2 && !etapes && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
+  const faq = etapes ? twoStepFaq({ plan, offer: etapes }) : project ? projectFaq({ plan, offer: project, planCount }) : null;
   const online = Boolean(project && planProductId());
   const images = [plan.coverImage, ...plan.renders.filter((r) => r !== plan.coverImage)].filter(Boolean);
   const categoryPath = cataloguePath(plan.category);
@@ -108,6 +117,103 @@ export default async function PlanPage({ params, searchParams }: Props) {
       { "@type": "ListItem", position: 3, name: plan.name, item: siteUrl(`/catalogue/${plan.slug}`) },
     ],
   };
+
+  /*
+    Fiche en 2 étapes : page d'atterrissage d'une pub Facebook, lue sur mobile par un visiteur
+    qui ne connaît pas WOOPLANS. Une seule décision (le plan et devis), dans l'ordre : la maison, son coût, l'offre,
+    la preuve (témoignages), le déroulé, le détail, les questions. Pas de fil d'Ariane ni de bandeau du catalogue.
+  */
+  if (etapes) {
+    return (
+      <>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+        {/* Mode « sans distraction » (menu sans Espace Premium ni Catalogue Premium), comme pour les pubs plan_devis. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{sessionStorage.setItem(${JSON.stringify(FOCUS_STORAGE_KEY)},"1");document.documentElement.setAttribute("data-focus","1")}catch(e){}` }} />
+        <div className="container-page pb-10 pt-3 md:py-10">
+          <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr] lg:gap-10">
+            <MasonryGallery images={images} alt={planImageAlt(plan)} slug={plan.slug} />
+            <div>
+              <p className="eyebrow">Réf. {plan.code}</p>
+              <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight md:text-4xl">
+                {CATEGORY_LABELS[plan.category]} {plan.bedrooms} chambres · {plan.surfaceTotal} m²
+              </h1>
+              <p className="mt-1.5 text-sm text-foreground/70">
+                {[
+                  levelsLabel(plan.levels),
+                  plan.bathrooms ? `${plan.bathrooms} salles de bain` : null,
+                  plan.landWidth && plan.landDepth ? `Terrain ${String(plan.landWidth).replace(".", ",")} × ${String(plan.landDepth).replace(".", ",")} m` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {budget ? (
+                <p className="mt-2 text-[15px] leading-snug">
+                  Coût de construction estimé : <strong className="whitespace-nowrap text-primary">{budget}</strong>
+                </p>
+              ) : null}
+              <TwoStepOffer plan={plan} />
+            </div>
+          </div>
+
+          <section className="mt-10">
+            <h2 className="text-xl font-bold tracking-tight">Ils ont choisi leur maison avec WOOPLANS</h2>
+            <p className="mb-3 mt-0.5 text-sm text-muted">Des clients au Sénégal, au Mali et en Côte d&apos;Ivoire</p>
+            <Testimonials variant="row" source="plan_etapes" items={TESTIMONIALS_PLAN_DEVIS} />
+          </section>
+
+          <TwoStepTimeline plan={plan} offer={etapes} />
+
+          <section className="mt-10 max-w-3xl">
+            <h2 className="mb-3 text-xl font-bold tracking-tight">La maison en détail</h2>
+            <PlanSpecs plan={plan} />
+          </section>
+
+          {faq ? (
+            <section className="mt-10 max-w-3xl">
+              <h2 className="mb-3 text-xl font-bold tracking-tight">Vos questions</h2>
+              <Faq items={faq} />
+              <FaqJsonLd items={faq} />
+            </section>
+          ) : null}
+
+          <section className="mt-10 max-w-3xl">
+            <details className="group rounded-2xl border border-outline bg-surface p-5">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                Description complète du modèle
+                <span className="text-xl text-primary transition-transform group-open:rotate-45" aria-hidden>+</span>
+              </summary>
+              {plan.summary ? <p className="mt-3 leading-relaxed text-foreground/80">{plan.summary}</p> : null}
+              <PlanDescription description={description} />
+            </details>
+          </section>
+
+          <div className="mt-10 rounded-2xl bg-primary p-5 text-center text-white">
+            <p className="font-heading text-lg font-extrabold">Commencez par le plan et devis</p>
+            <p className="mt-1 text-sm text-white/80">{formatFcfa(etape1Price())} · PDF sur votre téléphone</p>
+            <Etape1Button plan={plan} ctaId="plan_etape1_bas" className="btn-cta mt-4 w-full py-3.5 text-base" />
+          </div>
+
+          {similar.length > 0 ? (
+            <section className="mt-14">
+              <h2 className="mb-5 text-xl font-bold tracking-tight">D&apos;autres maisons qui pourraient vous plaire</h2>
+              <PlanGrid plans={similar} eagerFirst={0} />
+            </section>
+          ) : null}
+        </div>
+
+        {/* Barre visible dès que le bouton de la carte n'est pas à l'écran : la mosaïque le pousse sous le premier écran. */}
+        <StickyOfferBar whenButtonHidden>
+          <div className="flex items-center gap-3">
+            <p className="shrink-0 leading-tight">
+              <span className="block font-heading text-lg font-extrabold tabular-nums">{formatFcfa(etape1Price())}</span>
+              <span className="block text-[11px] text-muted">Plan et devis</span>
+            </p>
+            <Etape1Button plan={plan} ctaId="plan_etape1_sticky" label="Télécharger" className="btn-cta w-full py-3 text-base" />
+          </div>
+        </StickyOfferBar>
+      </>
+    );
+  }
 
   return (
     <>
@@ -180,6 +286,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
             )}
           </div>
         </div>
+
 
         {project ? (
           <section className="mt-12">

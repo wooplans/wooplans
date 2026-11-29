@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { phCapture } from "@/lib/posthog-browser";
-import { TESTIMONIALS } from "@/lib/testimonials";
+import { TESTIMONIALS, type Testimonial } from "@/lib/testimonials";
 
 /**
  * Témoignages vidéo. variant="row" (fiche modèle) : une rangée qui défile au doigt, moins haute que la grille,
  * et les vidéos ne sont demandées qu'après le chargement de la page (rien ne concurrence la galerie).
  */
-export function Testimonials({ variant = "grid", source = "home" }: { variant?: "grid" | "row"; source?: string }) {
+export function Testimonials({ variant = "grid", source = "home", items = TESTIMONIALS }: { variant?: "grid" | "row"; source?: string; items?: Testimonial[] }) {
   const [active, setActive] = useState<string | null>(null);
   const [ready, setReady] = useState(variant === "grid");
-  const current = TESTIMONIALS.find((t) => t.id === active);
+  const current = items.find((t) => t.id === active);
   // Mesure : la rangée est-elle vue ? (un seul événement par affichage de page) pour distinguer « personne ne
   // descend jusque-là » de « on les voit mais on ne clique pas ».
   const container = useRef<HTMLDivElement>(null);
@@ -39,8 +39,8 @@ export function Testimonials({ variant = "grid", source = "home" }: { variant?: 
   const row = variant === "row";
   return (
     <>
-      <div ref={container} className={row ? "no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-4 md:px-0" : "grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5"}>
-        {TESTIMONIALS.map((t) => (
+      <div ref={container} className={row ? `no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:px-0 ${items.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}` : "grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5"}>
+        {items.map((t) => (
           <button
             key={t.id}
             type="button"

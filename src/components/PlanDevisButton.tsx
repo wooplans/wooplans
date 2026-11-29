@@ -32,13 +32,15 @@ type Props = {
   className: string;
   /** Paiement en ligne indisponible (produit Chariow non configuré) : le bouton ouvre WhatsApp. */
   fallbackHref?: string;
+  /** Fiche en 2 étapes : produit Chariow de l'étape 1 (src/config/etapes.json), prix fixe, sans offre ni code. */
+  etape1Price?: number;
 };
 
 /**
  * Achat du plan et devis d'un modèle : formulaire court (nom, email, numéro) puis paiement Chariow ou Wajub.
  * Le modèle est enregistré avec l'achat, ce qui permet de livrer le bon document.
  */
-export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }: Props) {
+export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, etape1Price }: Props) {
   const [open, setOpen] = useState(false);
   const [country, setCountry] = useState<CountryCode>("CM");
   const countryChosen = useRef(false);
@@ -46,15 +48,21 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }:
   // visiteur n'a pas choisi lui-même, et fixe le prix local affiché (celui du paiement Chariow).
   const visitorCountry = useVisitorCountry();
   // Offre « plan et devis + Catalogue Premium offert » (selon la pub ou le pays) : son prix remplace celui du plan seul.
-  const offre = useOffre();
+  const offreVisitor = useOffre();
+  const offre = etape1Price ? null : offreVisitor;
   // Lien du dernier email de relance (?remise=…) : prix réduit affiché, code rempli dans le formulaire.
   const remiseCode = useRemise();
   // Pas de réduction sur l'offre spéciale 19k : le code n'est ni affiché ni rempli.
   const remise = offre && relanceDiscount(offre.id) ? remiseCode : null;
-  const local = offre ? offrePrice(offre, remise) : planDevisPrice(countryChosen.current ? country : visitorCountry ?? country);
+  const local = etape1Price
+    ? { amount: etape1Price, currency: "FCFA", anchor: null }
+    : offre
+      ? offrePrice(offre, remise)
+      : planDevisPrice(countryChosen.current ? country : visitorCountry ?? country);
   const [, , dial, example] = PHONE_COUNTRIES.find(([c]) => c === country) ?? PHONE_COUNTRIES[0];
   // Offre aux clients : code mémorisé (lien reçu par email ou WhatsApp) et coordonnées du premier achat.
-  const promo = usePromoCode();
+  const promoCode = usePromoCode();
+  const promo = etape1Price ? null : promoCode;
   const promoPrice = promo && !offre ? upsellPrice(local) : null;
   const [buyer, setBuyer] = useState<Buyer | null>(null);
   // Paiement direct en cours (client déjà payé sur cet appareil).
@@ -67,7 +75,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }:
   const touched = useRef<string[]>([]);
   const submitted = useRef(false);
   const track = (event: string, properties: Record<string, unknown> = {}) =>
-    phCapture(event, { cta_id: ctaId, plan: plan.slug, offer: offre ? `catalogue_offert_${offre.id}` : "plan_devis", ...properties });
+    phCapture(event, { cta_id: ctaId, plan: plan.slug, offer: etape1Price ? "plan_etape1" : offre ? `catalogue_offert_${offre.id}` : "plan_devis", ...properties });
 
   useEffect(() => {
     if (open) dialog.current?.showModal();
@@ -139,7 +147,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }:
   async function directCheckout(buyer: NonNullable<ReturnType<typeof paidBuyer>>) {
     setDirect(true);
     track(FUNNEL_EVENTS.planDevisFormOpen, { direct: true });
-    const promoCode = currentPromoCode();
+    const promoCode = etape1Price ? null : currentPromoCode();
     const ok = await startCheckout({ ...buyer, ...(promoCode ? { discountCode: promoCode } : {}) });
     if (!ok) {
       setDirect(false);
@@ -156,7 +164,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }:
     const response = await fetch("/api/plan-devis", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, slug: plan.slug, provider, offre: offre?.id }),
+      body: JSON.stringify({ ...data, slug: plan.slug, provider, offre: offre?.id, etape: etape1Price ? 1 : undefined }),
       // Réseau lent (Facebook Lite, 3G) : après 25 s on affiche le message d'erreur avec « Réessayer » au lieu de rester figé.
       signal: AbortSignal.timeout(25000),
     }).catch(() => null);
@@ -262,7 +270,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref }:
                 <p className="mt-1 text-4xl font-bold tracking-tight">
                   {formatLocalAmount(local.amount)} <span className="text-base font-medium">{local.currency}</span>
                 </p>
-                <PriceCountdown className="mt-1" />
+                {etape1Price ? null : <PriceCountdown className="mt-1" />}
                 <p className="mt-1 text-sm font-semibold">Téléchargement instantané</p>
               </>
             )}

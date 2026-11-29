@@ -1,0 +1,59 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 540
+PlayResY: 960
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sous,Inter,38,&H00FFFFFF,&H00FFFFFF,&H55000000,&H55000000,-1,0,0,0,100,100,0,0,3,9,0,2,48,48,250,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.20,Sous,,0,0,0,,Bonjour à tous,
+Dialogue: 0,0:00:01.20,0:00:02.40,Sous,,0,0,0,,j'ai fait une découverte que je
+Dialogue: 0,0:00:02.40,0:00:03.74,Sous,,0,0,0,,ne voudrais pas garder pour moi
+Dialogue: 0,0:00:03.74,0:00:04.72,Sous,,0,0,0,,seul.
+Dialogue: 0,0:00:04.72,0:00:07.56,Sous,,0,0,0,,Vous avez un rêve de bâtir
+Dialogue: 0,0:00:07.56,0:00:09.00,Sous,,0,0,0,,des projets immobiliers.
+Dialogue: 0,0:00:09.90,0:00:14.02,Sous,,0,0,0,,Vous avez une vision de construire
+Dialogue: 0,0:00:14.02,0:00:16.68,Sous,,0,0,0,,une maison de rêve.
+Dialogue: 0,0:00:16.68,0:00:16.92,Sous,,0,0,0,,Alors,
+Dialogue: 0,0:00:16.92,0:00:19.54,Sous,,0,0,0,,je vous partage WOOPLANS,
+Dialogue: 0,0:00:20.36,0:00:23.66,Sous,,0,0,0,,Ils ont des plans personnalisés.
+Dialogue: 0,0:00:23.66,0:00:25.70,Sous,,0,0,0,,Ils peuvent vous faire des conceptions
+Dialogue: 0,0:00:25.70,0:00:26.34,Sous,,0,0,0,,sur mesure.
+Dialogue: 0,0:00:27.56,0:00:29.76,Sous,,0,0,0,,Ils ont des orientations claires
+Dialogue: 0,0:00:29.76,0:00:31.72,Sous,,0,0,0,,à partir de leur site internet
+Dialogue: 0,0:00:31.72,0:00:32.16,Sous,,0,0,0,,WOOPLANS.
+Dialogue: 0,0:00:33.52,0:00:36.00,Sous,,0,0,0,,J'ai découvert ce site et je
+Dialogue: 0,0:00:36.00,0:00:37.62,Sous,,0,0,0,,vous le recommande fortement parce
+Dialogue: 0,0:00:37.62,0:00:38.64,Sous,,0,0,0,,qu'il y a de très belles
+Dialogue: 0,0:00:38.64,0:00:40.40,Sous,,0,0,0,,choses à voir.
+Dialogue: 0,0:00:40.40,0:00:44.80,Sous,,0,0,0,,Vous aurez divers plans avec plusieurs
+Dialogue: 0,0:00:44.80,0:00:46.42,Sous,,0,0,0,,modes de visualisation.
+Dialogue: 0,0:00:47.72,0:00:51.12,Sous,,0,0,0,,Vous aurez des projections de devis
+Dialogue: 0,0:00:51.12,0:00:51.42,Sous,,0,0,0,,estimatifs.
+Dialogue: 0,0:00:53.70,0:00:55.58,Sous,,0,0,0,,Il y a encore de nouveaux
+Dialogue: 0,0:00:55.58,0:00:56.90,Sous,,0,0,0,,plans qui s'ajoutent au fur et
+Dialogue: 0,0:00:56.90,0:00:57.98,Sous,,0,0,0,,à mesure.
+Dialogue: 0,0:00:57.98,0:01:00.06,Sous,,0,0,0,,Ils ont encore un projet d'intégrer
+Dialogue: 0,0:01:00.06,0:01:01.74,Sous,,0,0,0,,des vidéos de visualisation.
+Dialogue: 0,0:01:02.62,0:01:03.76,Sous,,0,0,0,,Ça vous donne déjà une idée
+Dialogue: 0,0:01:03.76,0:01:06.16,Sous,,0,0,0,,pour votre projet de maison.
+Dialogue: 0,0:01:06.16,0:01:08.74,Sous,,0,0,0,,Ça peut vraiment vous aider à
+Dialogue: 0,0:01:08.74,0:01:10.40,Sous,,0,0,0,,mieux vous préparer,
+Dialogue: 0,0:01:10.40,0:01:12.44,Sous,,0,0,0,,parce qu'ils sont professionnels,
+Dialogue: 0,0:01:12.44,0:01:13.02,Sous,,0,0,0,,ils sont à l'écoute.
+Dialogue: 0,0:01:13.02,0:01:15.30,Sous,,0,0,0,,Donc ça démontre une équipe expérimentée,
+Dialogue: 0,0:01:15.30,0:01:17.26,Sous,,0,0,0,,passionnée.
+Dialogue: 0,0:01:17.26,0:01:19.00,Sous,,0,0,0,,Ça démontre qu'ils utilisent des
+Dialogue: 0,0:01:19.00,0:01:21.30,Sous,,0,0,0,,outils modernes pour des rendus
+Dialogue: 0,0:01:21.30,0:01:23.72,Sous,,0,0,0,,en 3D réalistes et bien visibles.
+Dialogue: 0,0:01:25.26,0:01:26.92,Sous,,0,0,0,,Ils sont vraiment à l'écoute de
+Dialogue: 0,0:01:26.92,0:01:27.54,Sous,,0,0,0,,leurs clients.
+Dialogue: 0,0:01:27.54,0:01:32.02,Sous,,0,0,0,,J'encourage vraiment cette équipe.
+Dialogue: 0,0:01:32.02,0:01:33.82,Sous,,0,0,0,,Je vous encourage à poursuivre
+Dialogue: 0,0:01:33.82,0:01:35.58,Sous,,0,0,0,,dans cette dynamique.
+Dialogue: 0,0:01:35.58,0:01:38.00,Sous,,0,0,0,,Et à tous les potentiels clients,
+Dialogue: 0,0:01:38.00,0:01:39.54,Sous,,0,0,0,,je vous encourage à découvrir.

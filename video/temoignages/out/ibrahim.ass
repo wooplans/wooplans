@@ -1,0 +1,24 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 540
+PlayResY: 960
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Sous,Inter,38,&H00FFFFFF,&H00FFFFFF,&H55000000,&H55000000,-1,0,0,0,100,100,0,0,3,9,0,2,48,48,250,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:00.74,Sous,,0,0,0,,Tout comme moi,
+Dialogue: 0,0:00:00.74,0:00:02.08,Sous,,0,0,0,,si vous aussi vous avez besoin
+Dialogue: 0,0:00:02.08,0:00:03.00,Sous,,0,0,0,,de modèles de plans,
+Dialogue: 0,0:00:03.00,0:00:04.54,Sous,,0,0,0,,n'hésitez pas à faire un tour :
+Dialogue: 0,0:00:04.54,0:00:06.58,Sous,,0,0,0,,vous avez désormais la bonne adresse,
+Dialogue: 0,0:00:06.58,0:00:06.98,Sous,,0,0,0,,WOOPLANS.
+Dialogue: 0,0:00:06.98,0:00:07.30,Sous,,0,0,0,,WOOPLANS,
+Dialogue: 0,0:00:08.28,0:00:10.70,Sous,,0,0,0,,rapprochez-vous des services et
+Dialogue: 0,0:00:10.70,0:00:12.62,Sous,,0,0,0,,produits de qualité à des prix
+Dialogue: 0,0:00:12.62,0:00:13.96,Sous,,0,0,0,,défiant toute concurrence.
+Dialogue: 0,0:00:13.96,0:00:14.48,Sous,,0,0,0,,Ciao,
+Dialogue: 0,0:00:14.48,0:00:14.86,Sous,,0,0,0,,merci.
