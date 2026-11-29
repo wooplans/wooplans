@@ -7,7 +7,6 @@ import { UPSELL, UPSELL_CTA_ID, upsellDeadline } from "@/lib/upsell";
 import { offreById } from "@/lib/offres";
 import { customPlanOffer } from "@/lib/custom-plans";
 import { etape2Offer } from "@/lib/etapes";
-import { whatsappLink } from "@/lib/site";
 import { paymentStatusEvent, processWajubPayment, retrieveWajubPayment, wajubConfigured } from "@/lib/wajub";
 
 /**
@@ -47,14 +46,7 @@ export async function GET(request: NextRequest) {
   const offre = intent.offer ? offreById(intent.offer) : null;
 
   // Fiche en 2 étapes : l'acheteur de l'étape 1 voit la suite (plans complets à prix réservé), pas l'offre aux clients.
-  const etape2Prices = plan && intent.ctaId === "plan_etape1" ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
-  const etape2 =
-    plan && etape2Prices
-      ? {
-          ...etape2Prices,
-          whatsapp: whatsappLink(`Bonjour WOOPLANS, j'ai acheté le plan et devis du modèle ${plan.code}. Je veux passer aux plans complets. Voici mes modifications :`),
-        }
-      : null;
+  const etape2 = plan && intent.ctaId === "plan_etape1" ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
 
   // Offre aux clients : 24 h après le paiement, modèles proches de celui acheté.
   let upsell = null;
