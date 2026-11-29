@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 
-export function CopyButton({ text, label = "Copier" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copier", className = "btn-ghost py-2" }: { text: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
-      className="btn-ghost py-2"
+      className={className}
       onClick={async () => {
         await navigator.clipboard.writeText(text).catch(() => undefined);
         setDone(true);

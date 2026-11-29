@@ -3,13 +3,23 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { normalizeEmail, verifyMemberCredentials } from "@/lib/members";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { cookieOptions, MEMBER_COOKIE, MEMBER_SESSION_DAYS, signToken } from "@/lib/session";
+import { cookieOptions, MEMBER_COOKIE, MEMBER_SESSION_DAYS, signToken, verifyToken, type MemberLinkToken } from "@/lib/session";
+
+/** Lien envoyé sur WhatsApp depuis l'admin : valable tant que le membre est actif et n'a pas reçu de nouveau code. */
+async function memberFromLink(email: string, lien: string) {
+  const token = await verifyToken<MemberLinkToken>(lien, "member-link");
+  if (!token) return null;
+  const member = await getDb().query.members.findFirst({ where: eq(schema.members.id, token.sub) });
+  if (!member || member.status !== "active" || member.sessionVersion !== token.ver || member.email !== email) return null;
+  return member;
+}
 
 export async function POST(request: NextRequest) {
-  const body = (await request.json().catch(() => ({}))) as { email?: string; code?: string };
+  const body = (await request.json().catch(() => ({}))) as { email?: string; code?: string; lien?: string };
   const email = normalizeEmail(body.email || "");
   const code = (body.code || "").trim();
-  if (!email || !code) {
+  const lien = (body.lien || "").trim().slice(0, 1000);
+  if (!email || (!code && !lien)) {
     return NextResponse.json({ error: "Indiquez votre email et votre code d'accès." }, { status: 400 });
   }
 
@@ -23,9 +33,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Trop de tentatives. Patientez 15 minutes avant de réessayer." }, { status: 429 });
   }
 
-  const member = await verifyMemberCredentials(email, code);
+  const member = lien ? await memberFromLink(email, lien) : await verifyMemberCredentials(email, code);
   if (!member) {
-    return NextResponse.json({ error: "Email ou code incorrect, ou accès inactif." }, { status: 401 });
+    return NextResponse.json(
+      { error: lien ? "Ce lien n'est plus valable. Demandez un nouveau lien sur WhatsApp ou un nouveau code par email." : "Email ou code incorrect, ou accès inactif." },
+      { status: 401 },
+    );
   }
 
   await getDb().update(schema.members).set({ lastLoginAt: new Date() }).where(eq(schema.members.id, member.id));
