@@ -82,6 +82,12 @@ export function MasonryGallery({ images, alt, slug }: { images: string[]; alt: s
 function Viewer({ images, alt, start, onClose }: { images: string[]; alt: string; start: number; onClose: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(start);
+  const go = (step: number) => {
+    const el = track.current;
+    if (!el) return;
+    const next = Math.min(Math.max(index + step, 0), images.length - 1);
+    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+  };
 
   useEffect(() => {
     const el = track.current;
@@ -98,10 +104,7 @@ function Viewer({ images, alt, start, onClose }: { images: string[]; alt: string
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-modal="true" aria-label="Vues de la maison">
-      <div className="flex items-center justify-between px-4 py-3 text-white">
-        <span className="text-sm tabular-nums">
-          {index + 1} / {images.length}
-        </span>
+      <div className="flex items-center justify-end px-4 py-3 text-white">
         <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-2xl leading-none" aria-label="Fermer">
           ×
         </button>
@@ -121,7 +124,30 @@ function Viewer({ images, alt, start, onClose }: { images: string[]; alt: string
           </div>
         ))}
       </div>
-      <p className="py-3 text-center text-xs text-white/60">Glissez pour voir les autres vues</p>
+      {/* Vraies flèches (29 nov.) : des visiteurs tapaient sur l'ancienne phrase « Glissez pour voir les autres vues » comme sur un bouton. */}
+      <div className="flex items-center justify-center gap-6 py-3">
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          disabled={index === 0}
+          className="grid h-12 w-12 place-items-center rounded-full bg-white/15 text-3xl leading-none text-white disabled:opacity-30"
+          aria-label="Vue précédente"
+        >
+          ‹
+        </button>
+        <span className="min-w-[3.5rem] text-center text-sm tabular-nums text-white/80">
+          {index + 1} / {images.length}
+        </span>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          disabled={index === images.length - 1}
+          className="grid h-12 w-12 place-items-center rounded-full bg-white/15 text-3xl leading-none text-white disabled:opacity-30"
+          aria-label="Vue suivante"
+        >
+          ›
+        </button>
+      </div>
     </div>
   );
 }
