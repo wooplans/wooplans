@@ -270,7 +270,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
                 <p className="mt-1 text-4xl font-bold tracking-tight">
                   {formatLocalAmount(local.amount)} <span className="text-base font-medium">{local.currency}</span>
                 </p>
-                <PriceCountdown className="mt-1" />
+                {etape1Price ? null : <PriceCountdown className="mt-1" />}
                 <p className="mt-1 text-sm font-semibold">Téléchargement instantané</p>
               </>
             )}
