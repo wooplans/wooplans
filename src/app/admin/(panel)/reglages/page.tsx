@@ -4,8 +4,12 @@ import { emailUsage, getEmailBudget } from "@/lib/email-budget";
 import { STANDING_LABELS } from "@/lib/plan-pricing";
 import { getCostSettings, getSetting } from "@/lib/settings";
 import { saveBudget, saveCatalogueFiles, saveCostSettings } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function SettingsPage() {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const [cost, files, budget, usage] = await Promise.all([
     getCostSettings(),
     getSetting<{ key: string; label: string }[]>("catalogue_files", []),

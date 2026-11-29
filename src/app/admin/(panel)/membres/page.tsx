@@ -9,6 +9,7 @@ import { nextWindowStart, PROSPECT_MARGIN } from "@/lib/legacy-codes-schedule";
 import { codeStatusByMember, getDigestCampaign, getMemberDigestSettings } from "@/lib/member-mailing";
 import { whatsappUrl } from "@/lib/phone";
 import { addMember, importFromChariow, newCode, reactivate, revoke, saveDigest, saveLegacyCodes, sendLegacyCodes } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 const SOURCES: Record<string, string> = { chariow: "Chariow", wajub: "Wajub", legacy_import: "Import", manual: "Manuel" };
 
@@ -20,6 +21,9 @@ const CODE_VIEWS = [
 ] as const;
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ q?: string; code?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { q, code = "" } = await searchParams;
   const flashRaw = (await cookies()).get("wp_flash")?.value;
   const flash = flashRaw ? (JSON.parse(flashRaw) as { email: string; code: string; emailed: boolean }) : null;

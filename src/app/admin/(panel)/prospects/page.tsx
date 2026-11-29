@@ -14,6 +14,7 @@ import { siteUrl } from "@/lib/env";
 import { inChunks } from "@/lib/sql-chunks";
 import { ageLabel, HOT_WINDOW_HOURS, needsWhatsapp, whatsappRelanceMessage } from "@/lib/prospect-whatsapp";
 import { importProspects, markLost, markWhatsappSent, saveSettings, startOne, startRecent, stopOne } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,9 @@ const EVENTS = {
 const SOURCES = { webhook: "Chariow (direct)", chariow_import: "Historique Chariow", site: "Site", gift: "Cadeau (fiche modèle)", guide: "Guide des maisons" } as const;
 
 export default async function ProspectsPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { vue = "a_envoyer", q } = await searchParams;
   const notice = (await cookies()).get("wp_notice")?.value;
   const db = getDb();

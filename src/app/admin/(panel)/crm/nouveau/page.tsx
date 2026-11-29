@@ -1,8 +1,12 @@
 import { PageTitle } from "@/components/admin/ui";
 import { CHANNEL_LABELS } from "@/lib/crm";
 import { createLead } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
-export default function NewLeadPage() {
+export default async function NewLeadPage() {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   return (
     <>
       <PageTitle title="Nouvelle demande" subtitle="Ajoutez une demande reçue hors ligne (WhatsApp, téléphone, rencontre…)." />

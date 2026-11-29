@@ -5,8 +5,12 @@ import { PlanForm } from "@/components/admin/PlanForm";
 import { PageTitle } from "@/components/admin/ui";
 import { getCostSettings } from "@/lib/settings";
 import { deletePlan, updatePlan } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function EditPlanPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { id } = await params;
   const plan = await getDb().query.plans.findFirst({ where: eq(schema.plans.id, id) });
   if (!plan) notFound();

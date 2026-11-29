@@ -17,6 +17,7 @@ import { localDay, parseRange } from "@/lib/date-range";
 import { formatFcfa } from "@/lib/plans";
 import { relanceQueue } from "@/lib/relances";
 import { inChunks } from "@/lib/sql-chunks";
+import { requireAdmin } from "@/lib/auth";
 
 /**
  * Tableau de bord : l'offre principale est la fiche modèle (plan et devis + Catalogue Premium offert, prix selon le pays).
@@ -24,6 +25,9 @@ import { inChunks } from "@/lib/sql-chunks";
  * le tunnel des fiches, les fiches qui déclenchent l'achat, les dernières ventes et la provenance des visiteurs.
  */
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ jours?: string; jour?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const range = parseRange(await searchParams);
   const [k, overview, fiche, breakdown, series, salesPage, ctas, leads, relances] = await Promise.all([
     getFunnelKpis(range),
