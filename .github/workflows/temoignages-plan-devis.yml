@@ -1,0 +1,29 @@
+name: Témoignages du plan et devis (vidéos)
+
+# Dépose les témoignages coupés et sous-titrés (video/temoignages/out, fabriqués par video/temoignages/build.py)
+# dans le bucket R2 cpbook-videos, sous testimonials/plan-devis/<id>.mp4, servis par /videos/testimonials/plan-devis/<id>.mp4.
+# Les témoignages d'origine (testimonials/<id>.mp4) ne sont jamais remplacés.
+on:
+  push:
+    branches: ["master", "claude/**"]
+    paths: ["video/temoignages/out/*.mp4", ".github/workflows/temoignages-plan-devis.yml"]
+  workflow_dispatch:
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Envoi dans R2
+        run: |
+          for f in video/temoignages/out/*.mp4; do
+            id=$(basename "$f" .mp4)
+            npx --yes wrangler@4 r2 object put "cpbook-videos/testimonials/plan-devis/$id.mp4" --file "$f" --content-type video/mp4 --remote
+          done

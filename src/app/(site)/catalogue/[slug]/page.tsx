@@ -9,6 +9,7 @@ import { MasonryGallery } from "@/components/MasonryGallery";
 import { PlanSpecs } from "@/components/PlanSpecs";
 import { Faq, FaqJsonLd } from "@/components/Faq";
 import { Testimonials } from "@/components/Testimonials";
+import { TESTIMONIALS_PLAN_DEVIS } from "@/lib/testimonials";
 import { StickyOfferBar } from "@/components/StickyOfferBar";
 import { PlanDescription } from "@/components/PlanDescription";
 import { GiftPlanButton } from "@/components/GiftPlanButton";
@@ -155,8 +156,8 @@ export default async function PlanPage({ params, searchParams }: Props) {
 
           <section className="mt-10">
             <h2 className="text-xl font-bold tracking-tight">Ils ont choisi leur maison avec WOOPLANS</h2>
-            <p className="mb-3 mt-0.5 text-sm text-muted">Des clients au Sénégal, au Mali, au Cameroun et en Côte d&apos;Ivoire</p>
-            <Testimonials variant="row" source="plan_etapes" />
+            <p className="mb-3 mt-0.5 text-sm text-muted">Des clients au Sénégal, au Mali et en Côte d&apos;Ivoire</p>
+            <Testimonials variant="row" source="plan_etapes" items={TESTIMONIALS_PLAN_DEVIS} />
           </section>
 
           <TwoStepTimeline plan={plan} offer={etapes} />

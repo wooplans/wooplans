@@ -38,6 +38,6 @@ J'ai découvert ce site et je vous le recommande fortement parce qu'il y a de tr
 Vous aurez divers plans avec plusieurs modes de visualisation. Vous aurez des projections de devis estimatifs.
 Il y a encore de nouveaux plans qui s'ajoutent au fur et à mesure. Ils ont encore un projet d'intégrer des vidéos de visualisation.
 Ça vous donne déjà une idée pour votre projet de maison. Ça peut vraiment vous aider à mieux vous préparer, parce qu'ils sont professionnels, ils sont à l'écoute.
-Ça demande une équipe passionnée. Ça demande qu'ils utilisent des outils modernes pour des rendus en 3D réalistes et bien visibles.
+Donc ça démontre une équipe expérimentée, passionnée. Ça démontre qu'ils utilisent des outils modernes pour des rendus en 3D réalistes et bien visibles.
 Ils sont vraiment à l'écoute de leurs clients. J'encourage vraiment cette équipe. Je vous encourage à poursuivre dans cette dynamique.
 Et à tous les potentiels clients, je vous encourage à découvrir leur Catalogue Premium.
