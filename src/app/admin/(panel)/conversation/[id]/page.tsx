@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { PageTitle } from "@/components/admin/ui";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ const STAGE: Record<string, string> = { chaud: "🔥 Chaud", tiede: "Tiède", fr
 
 /** Conversation WhatsApp d'une fiche (messages reçus, envois de Tao, notes vocales transcrites) et analyse de l'IA. */
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { id } = await params;
   const db = getDb();
   const p = await db.query.prospects.findFirst({ where: eq(schema.prospects.id, id) });

@@ -11,10 +11,14 @@ import { CHANNEL_LABELS, FOLLOW_UP_TEMPLATES, STAGES } from "@/lib/crm";
 import { formatFcfa } from "@/lib/plans";
 import { whatsappLink } from "@/lib/site";
 import { addNote, addPayment, deleteLead, deletePayment, sendLeadEmail, updateLead } from "../actions";
+import { requireAdmin } from "@/lib/auth";
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
 export default async function LeadPage({ params }: { params: Promise<{ id: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { id } = await params;
   const db = getDb();
   const lead = await db.query.leads.findFirst({ where: eq(schema.leads.id, id) });

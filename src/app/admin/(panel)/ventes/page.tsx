@@ -10,6 +10,7 @@ import { UPSELL, formatDeadline, upsellCataloguePath, upsellDeadline } from "@/l
 import { upsellPrices } from "@/lib/upsell-server";
 import { memberLinkMessage, memberLinkPath, whatsappUrl } from "@/lib/member-link-message";
 import { MEMBER_LINK_DAYS, signToken } from "@/lib/session";
+import { requireAdmin } from "@/lib/auth";
 
 const TONES = { completed: "good", abandoned: "warn", failed: "bad", refunded: "neutral" } as const;
 const LABELS = { completed: "Payée", abandoned: "Abandonnée", failed: "Échouée", refunded: "Remboursée" } as const;
@@ -37,6 +38,9 @@ function planDevisWhatsapp(params: { phone: string; name: string | null; code: s
 }
 
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ statut?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { statut } = await searchParams;
   const status = (["completed", "abandoned", "failed"] as const).find((s) => s === statut);
   const db = getDb();

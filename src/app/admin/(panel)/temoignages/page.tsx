@@ -8,6 +8,7 @@ import { siteUrl } from "@/lib/env";
 import { getSetting } from "@/lib/settings";
 import { TESTIMONIAL_RELAUNCH_DAYS, testimonialBroadcastMessage } from "@/lib/testimonial-request";
 import { markTestimonialReceived, saveIntroAudio } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 const VIEWS = [
   { id: "", label: "À solliciter" },
@@ -18,6 +19,9 @@ const VIEWS = [
 const DAY = 86_400_000;
 
 export default async function TestimonialsPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { vue = "" } = await searchParams;
   const db = getDb();
   const [members, pdfCounts, introAudio] = await Promise.all([
