@@ -20,6 +20,7 @@ const STAGE_STYLE: Record<PipelineStage, string> = {
   client: "border-emerald-300 bg-emerald-50",
   projet: "border-violet-300 bg-violet-50",
   desinscrit: "border-slate-200 bg-white",
+  perdu: "border-slate-300 bg-slate-100",
 };
 
 /**

@@ -4,7 +4,9 @@ import { getEnv } from "@/lib/env";
 import { LEAD_CTA_IDS, LEAD_OFFERS } from "@/lib/lead-offers";
 import { phoneMatch } from "@/lib/pipeline";
 import { SYSTEM_PROMPT, parseQualification, userPrompt, type ConvMessage } from "@/lib/conversation-ai-rules";
-import { inArray } from "drizzle-orm";
+import { inArray, isNotNull } from "drizzle-orm";
+import { loadDossier } from "@/lib/dossier";
+import { dossierText } from "@/lib/dossier-rules";
 
 /**
  * Conversations WhatsApp et IA (étape 5, 23 nov. 2026) :
@@ -145,17 +147,26 @@ async function askDeepseek(user: string) {
 }
 
 /**
- * Fiches à (re)qualifier : un message reçu après la dernière analyse, et rien de nouveau depuis 10 minutes
- * (on laisse la personne finir d'écrire). Les notes vocales encore en attente de transcription patientent.
+ * Fiches à (re)qualifier : un message reçu OU un formulaire « Mon projet » rempli après la dernière analyse. Pour les
+ * messages, rien de nouveau depuis 10 minutes (on laisse la personne finir d'écrire) ; les notes vocales encore en attente
+ * de transcription patientent. Une personne qui a rempli le formulaire sans jamais écrire est analysée d'après son dossier.
  */
 export async function qualifyPending(limit = 5, now = new Date()) {
   const db = getDb();
   const settled = new Date(now.getTime() - 10 * 60_000);
   const rows = await db.query.prospects.findMany({
-    where: and(lt(schema.prospects.lastInboundAt, settled), or(isNull(schema.prospects.aiUpdatedAt), gt(schema.prospects.lastInboundAt, schema.prospects.aiUpdatedAt))),
-    orderBy: desc(schema.prospects.lastInboundAt),
+    where: and(
+      or(isNull(schema.prospects.lastInboundAt), lt(schema.prospects.lastInboundAt, settled)),
+      or(isNotNull(schema.prospects.lastInboundAt), isNotNull(schema.prospects.projectAnsweredAt)),
+      or(
+        isNull(schema.prospects.aiUpdatedAt),
+        gt(schema.prospects.lastInboundAt, schema.prospects.aiUpdatedAt),
+        gt(schema.prospects.projectAnsweredAt, schema.prospects.aiUpdatedAt),
+      ),
+    ),
+    orderBy: desc(schema.prospects.updatedAt),
     limit,
-    columns: { id: true, email: true, name: true, country: true, pipelineStage: true },
+    columns: { id: true, email: true, phone: true, name: true, country: true, pipelineStage: true, projectAnswers: true, projectAnsweredAt: true },
   });
   let qualified = 0;
   for (const p of rows) {
@@ -172,7 +183,8 @@ export async function qualifyPending(limit = 5, now = new Date()) {
     });
     const product = lead?.ctaId === LEAD_OFFERS.extrait.ctaId ? "l'Extrait du Catalogue Premium" : lead ? "le Guide des maisons" : "rien encore";
     const context = `${p.name || "Client"}${p.country ? `, ${p.country}` : ""}. A acheté ${product}${lead ? ` le ${lead.createdAt.toISOString().slice(0, 10)}` : ""}. Étape actuelle dans le suivi : ${p.pipelineStage || "inconnue"}. Date du jour : ${now.toISOString().slice(0, 10)}.`;
-    const q = await askDeepseek(userPrompt(context, messages as ConvMessage[])).catch((error) => {
+    const dossier = dossierText(await loadDossier(p).catch(() => null));
+    const q = await askDeepseek(userPrompt(context, messages as ConvMessage[], dossier)).catch((error) => {
       console.error("Qualification IA impossible", error);
       return null;
     });

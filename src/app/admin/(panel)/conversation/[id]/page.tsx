@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { PageTitle } from "@/components/admin/ui";
+import { DossierBlock } from "@/components/admin/DossierBlock";
+import { loadDossier } from "@/lib/dossier";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const db = getDb();
   const p = await db.query.prospects.findFirst({ where: eq(schema.prospects.id, id) });
   if (!p) notFound();
+  const dossier = await loadDossier(p).catch(() => ({ project: null, guide: null, lead: null }));
   const messages = await db.query.waMessages.findMany({ where: eq(schema.waMessages.prospectId, id), orderBy: asc(schema.waMessages.sentAt) });
   return (
     <div className="max-w-2xl">
@@ -21,6 +24,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
       <Link href="/admin/relances" className="text-sm text-muted hover:text-primary">
         ← Relances WhatsApp
       </Link>
+      <DossierBlock dossier={dossier} notes={p.notes} />
       {p.aiStage ? (
         <section className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm">
           <p className="font-semibold">

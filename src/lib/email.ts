@@ -913,7 +913,7 @@ export function extraitSequenceEmail(p: {
       subject = "Votre projet en 4 questions";
       paragraphs = [
         "Pour vous montrer les maisons qui correspondent vraiment à votre projet, j'ai 4 questions rapides : votre terrain, quand vous voulez commencer, votre budget et le type de maison.",
-        "Il suffit de toucher vos réponses : 20 secondes, rien à écrire.",
+        "Il suffit de toucher vos réponses : 20 secondes, rien d'obligatoire à écrire.",
       ];
       cta = { href: p.projectUrl ?? p.catalogueUrl, label: "Répondre aux 4 questions" };
   }

@@ -33,7 +33,7 @@ export default async function MonProjetPage({ params }: { params: Promise<{ id: 
         <h1 className="mt-6 text-2xl font-bold leading-tight md:text-3xl">
           {first ? `${first.charAt(0).toUpperCase()}${first.slice(1).toLowerCase()}, parlez-nous de votre projet` : "Parlez-nous de votre projet"}
         </h1>
-        <p className="mt-2 text-white/80">4 questions, 20 secondes. Ensuite, nous vous montrons les maisons qui vous correspondent.</p>
+        <p className="mt-2 text-white/80">4 questions, 20 secondes, puis un mot facultatif sur votre projet. Ensuite, nous vous montrons les maisons qui vous correspondent.</p>
         <ProjectForm id={prospect?.id ?? pid} questions={PROJECT_QUESTIONS.map((q) => ({ key: q.key, label: q.label, options: q.options.map(([value, label]) => ({ value, label })) }))} />
       </div>
     </div>

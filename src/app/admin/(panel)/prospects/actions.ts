@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { requireAdmin } from "@/lib/auth";
+import { markProspectLost } from "@/lib/relances";
 import {
   importChariowProspects,
   markProspectWhatsappSent,
@@ -48,7 +49,7 @@ export async function stopOne(id: string) {
 
 export async function markLost(id: string) {
   await requireAdmin();
-  await stopProspectSequence(id, "lost");
+  await markProspectLost(id);
   revalidatePath("/admin/prospects");
 }
 

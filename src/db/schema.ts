@@ -318,7 +318,7 @@ export const webhookDeliveries = sqliteTable("webhook_deliveries", {
 /** bounced = adresse qui rejette nos emails (ou signalement en spam) : plus aucun email automatique. */
 export const PROSPECT_STATUSES = ["open", "converted", "unsubscribed", "lost", "bounced"] as const;
 /** Pipeline des acheteurs du guide : séquence WhatsApp en cours, puis chaud / tiède / froid, client, projet, désinscrit. */
-export const PIPELINE_STAGES = ["sequence", "chaud", "tiede", "froid", "client", "projet", "desinscrit"] as const;
+export const PIPELINE_STAGES = ["sequence", "chaud", "tiede", "froid", "client", "projet", "desinscrit", "perdu"] as const;
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 export type ProspectStatus = (typeof PROSPECT_STATUSES)[number];
 

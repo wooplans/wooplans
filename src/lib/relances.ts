@@ -6,7 +6,9 @@
  * Les messages 3 à 5 ne partent plus une fois la date passée. « M. » ou « Mme » devant le nom (src/lib/civilite.ts).
  * Un acheteur du Catalogue Premium sort de la file automatiquement (rapprochement toutes les 15 min, et ici).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, notInArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or } from "drizzle-orm";
+import { loadDossiers } from "@/lib/dossier";
+import { isRelanceEligible, OUT_OF_QUEUE_STATUSES, type Dossier } from "@/lib/dossier-rules";
 import { getDb, schema } from "@/db";
 import { guessCivilite, salutation, type Civilite } from "@/lib/civilite";
 import { siteUrl } from "@/lib/env";
@@ -57,6 +59,10 @@ export type RelanceItem = {
   lastSentAt: Date | null;
   /** Page vidéo : ce qu'il a regardé (fin > moitié > lecture > ouverture), null s'il ne l'a pas ouverte. */
   video: { video: string; event: string } | null;
+  /** Ce que la personne a déjà dit : formulaire « Mon projet » et son commentaire, questions du guide, demande de plans (CRM). */
+  dossier: Dossier;
+  /** Notes de Tao sur la fiche (dernières lignes). */
+  notes: string;
   /** Qualification de l'IA d'après la conversation WhatsApp (DeepSeek), null si pas encore de conversation analysée. */
   ai: { stage: string; score: number | null; summary: string | null; nextAction: string | null } | null;
   /** Activité sur l'extrait en ligne (/mon-extrait) : score d'intérêt et détail, null s'il ne l'a pas ouvert. */
@@ -72,14 +78,22 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
   const db = getDb();
   const [rows, isClient] = await Promise.all([
     db.query.prospects.findMany({
-      where: and(eq(schema.prospects.pipelineStage, "sequence"), lt(schema.prospects.waStep, RELANCE_STEP_COUNT), isNull(schema.prospects.waOptOutAt), isNull(schema.prospects.waInvalidAt)),
+      // Même règle que isRelanceEligible (dossier-rules.ts) : perdu, désinscrit, converti, STOP, numéro invalide et « perdu » selon l'IA n'y sont plus.
+      where: and(
+        eq(schema.prospects.pipelineStage, "sequence"),
+        lt(schema.prospects.waStep, RELANCE_STEP_COUNT),
+        notInArray(schema.prospects.status, [...OUT_OF_QUEUE_STATUSES]),
+        isNull(schema.prospects.waOptOutAt),
+        isNull(schema.prospects.waInvalidAt),
+        or(isNull(schema.prospects.aiStage), ne(schema.prospects.aiStage, "perdu")),
+      ),
       orderBy: [desc(schema.prospects.lastEventAt)],
       limit: 500,
     }),
     customerLookup(),
   ]);
   // Déjà client du catalogue (le rapprochement passe toutes les 15 min) : on ne le relance pas.
-  const withPhone = rows.filter((r) => waNumber(r.phone) && !isClient(r.email, r.phone));
+  const withPhone = rows.filter((r) => isRelanceEligible(r) && waNumber(r.phone) && !isClient(r.email, r.phone));
   // D1 refuse plus de 100 paramètres par requête : adresses par lots.
   const intents = await inChunks(
     withPhone.map((r) => r.email),
@@ -92,9 +106,13 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
     40,
   );
   intents.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const [activity, videos] = await Promise.all([
+  const [activity, videos, dossiers] = await Promise.all([
     extraitActivityByEmail(withPhone.map((r) => r.email)).catch(() => new Map()),
     videoActivityByProspect(withPhone.map((r) => r.id)).catch(() => new Map()),
+    loadDossiers(withPhone).catch((error) => {
+      console.error("Dossiers des relances : échec", error);
+      return new Map<string, Dossier>();
+    }),
   ]);
   const intentByEmail = new Map<string, (typeof intents)[number]>();
   for (const i of intents) if (i.email && !intentByEmail.has(i.email)) intentByEmail.set(i.email, i);
@@ -125,6 +143,8 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
       lastSentAt: r.waLastSentAt,
       extrait: activity.get(r.email) ?? null,
       video: videos.get(r.id) ?? null,
+      dossier: dossiers.get(r.id) ?? { project: null, guide: null, lead: null },
+      notes: r.notes,
       ai: r.aiStage ? { stage: r.aiStage, score: r.aiScore, summary: r.aiSummary, nextAction: r.aiNextAction } : null,
     };
   });
@@ -266,7 +286,8 @@ export async function projectQueue(now = new Date()): Promise<ProjectItem[]> {
         isNull(schema.prospects.projectAnsweredAt),
         isNull(schema.prospects.waOptOutAt),
         isNull(schema.prospects.waInvalidAt),
-        notInArray(schema.prospects.pipelineStage, ["client", "desinscrit"]),
+        notInArray(schema.prospects.pipelineStage, ["client", "desinscrit", "perdu"]),
+        notInArray(schema.prospects.status, [...OUT_OF_QUEUE_STATUSES]),
         lte(schema.prospects.lastEventAt, new Date(now.getTime() - PROJECT_FORM_AFTER_DAYS * 24 * HOUR)),
       ),
       orderBy: [desc(schema.prospects.lastEventAt)],
@@ -284,7 +305,7 @@ export async function projectQueue(now = new Date()): Promise<ProjectItem[]> {
 export function projectMessage(item: Pick<ProjectItem, "id" | "name"> & { civilite?: Civilite | null }) {
   const who = salutation(item.name, item.civilite === undefined ? guessCivilite(item.name) : item.civilite);
   const link = siteUrl(`/mon-projet/${item.id}?utm_source=whatsapp&utm_medium=relance&utm_campaign=projet`);
-  return `${who ? `Bonjour ${who} 👋` : "Bonjour 👋"}\n\nPour vous montrer les maisons qui correspondent à votre projet, j'ai 4 questions rapides : 20 secondes, rien à écrire.\n\n👉 ${link}`;
+  return `${who ? `Bonjour ${who} 👋` : "Bonjour 👋"}\n\nPour vous montrer les maisons qui correspondent à votre projet, j'ai 4 questions rapides : 20 secondes, rien d'obligatoire à écrire.\n\n👉 ${link}`;
 }
 
 /** Lien du formulaire envoyé sur WhatsApp (clic sur « Envoyer »). */
@@ -295,6 +316,68 @@ export async function recordProjectSent(id: string, now = new Date()) {
     .where(and(eq(schema.prospects.id, id), isNull(schema.prospects.projectSentAt)))
     .returning({ id: schema.prospects.id });
   return updated.length > 0;
+}
+
+/* ─────────────── Perdu (une seule porte de sortie, partout) ─────────────── */
+
+/**
+ * « Perdu » : la personne sort de TOUTES les relances (WhatsApp, formulaire, emails de la séquence). Deux états étaient
+ * séparés avant le 29 nov. 2026 (`status` pour les emails, `pipeline_stage` pour WhatsApp) : « Perdu » ne touchait que le premier,
+ * et la carte restait dans la file. Les clients, désinscrits et acheteurs du catalogue ne sont pas touchés.
+ */
+export async function markProspectLost(id: string, now = new Date()) {
+  const db = getDb();
+  const p = await db.query.prospects.findFirst({ where: eq(schema.prospects.id, id), columns: { status: true, pipelineStage: true, notes: true } });
+  if (!p || p.status === "converted" || p.status === "unsubscribed" || p.pipelineStage === "client" || p.pipelineStage === "desinscrit") return false;
+  const line = `${now.toISOString().slice(0, 10)} : marqué perdu (retiré des relances).`;
+  await db
+    .update(schema.prospects)
+    .set({
+      status: "lost",
+      nextEmailAt: null,
+      waNextAt: null,
+      pipelineStage: "perdu",
+      pipelineUpdatedAt: now,
+      notes: p.notes ? `${p.notes}\n${line}` : line,
+      updatedAt: now,
+    })
+    .where(eq(schema.prospects.id, id));
+  return true;
+}
+
+/** Remet une personne perdue dans la file (erreur de clic, ou elle revient) : étape de séquence conservée, prochain message dû. */
+export async function restoreProspect(id: string, now = new Date()) {
+  const db = getDb();
+  const p = await db.query.prospects.findFirst({ where: eq(schema.prospects.id, id), columns: { status: true, pipelineStage: true, notes: true, aiStage: true } });
+  if (!p || (p.pipelineStage !== "perdu" && p.status !== "lost" && p.aiStage !== "perdu")) return false;
+  const line = `${now.toISOString().slice(0, 10)} : remis dans les relances.`;
+  await db
+    .update(schema.prospects)
+    .set({
+      status: p.status === "lost" ? "open" : p.status,
+      pipelineStage: "sequence",
+      pipelineUpdatedAt: now,
+      waNextAt: now,
+      aiStage: p.aiStage === "perdu" ? null : p.aiStage,
+      notes: p.notes ? `${p.notes}\n${line}` : line,
+      updatedAt: now,
+    })
+    .where(eq(schema.prospects.id, id));
+  return true;
+}
+
+/** Personnes sorties des relances : perdues (à la main) ou jugées « perdu » par l'IA, pour pouvoir les remettre. */
+export async function lostList(limit = 30) {
+  return getDb().query.prospects.findMany({
+    where: and(
+      notInArray(schema.prospects.pipelineStage, ["client", "desinscrit"]),
+      notInArray(schema.prospects.status, ["converted", "unsubscribed"]),
+      or(eq(schema.prospects.pipelineStage, "perdu"), eq(schema.prospects.status, "lost"), eq(schema.prospects.aiStage, "perdu")),
+    ),
+    orderBy: [desc(schema.prospects.updatedAt)],
+    limit,
+    columns: { id: true, name: true, email: true, phone: true, pipelineStage: true, status: true, aiStage: true, aiSummary: true },
+  });
 }
 
 /* ─────────────── Numéro sans WhatsApp ─────────────── */
@@ -332,7 +415,7 @@ export async function correctWhatsappNumber(id: string, input: string, now = new
 /** Fiches signalées sans WhatsApp (encore dans la séquence ou en accompagnement), pour corriger le numéro plus tard. */
 export async function noWhatsappList() {
   return getDb().query.prospects.findMany({
-    where: and(isNotNull(schema.prospects.waInvalidAt), isNull(schema.prospects.waOptOutAt), notInArray(schema.prospects.pipelineStage, ["client", "desinscrit"])),
+    where: and(isNotNull(schema.prospects.waInvalidAt), isNull(schema.prospects.waOptOutAt), notInArray(schema.prospects.pipelineStage, ["client", "desinscrit", "perdu"])),
     orderBy: [desc(schema.prospects.waInvalidAt)],
     limit: 100,
     columns: { id: true, name: true, email: true, phone: true },

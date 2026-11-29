@@ -5,10 +5,12 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { Badge, PageTitle } from "@/components/admin/ui";
 import { WhatsappSendButton } from "@/components/admin/WhatsappSendButton";
+import { DossierBlock } from "@/components/admin/DossierBlock";
+import { RefreshOnReturn } from "@/components/admin/RefreshOnReturn";
 import { countPublishedPlans } from "@/lib/plans";
-import { noWhatsappList, projectMessage, projectQueue, RELANCE_STEPS, relanceAttachment, relanceMessage, relanceQueue, relanceWhatsappUrl, type ProjectItem, type RelanceItem } from "@/lib/relances";
+import { lostList, noWhatsappList, projectMessage, projectQueue, RELANCE_STEPS, relanceAttachment, relanceMessage, relanceQueue, relanceWhatsappUrl, type ProjectItem, type RelanceItem } from "@/lib/relances";
 import { waManual } from "@/lib/whatsapp";
-import { announceExtraitWeb, fixWhatsappNumber, noWhatsapp, reopenOffer, undoRelance } from "./actions";
+import { announceExtraitWeb, fixWhatsappNumber, markLostRelance, noWhatsapp, reopenOffer, restoreRelance, undoRelance } from "./actions";
 import { extraitAnnounceQueue } from "@/lib/extrait-web-announce";
 import { automatedEmailAllowance } from "@/lib/email-budget";
 import { siteUrl } from "@/lib/env";
@@ -67,13 +69,23 @@ function PhoneFix({ id }: { id: string }) {
   );
 }
 
+/** « Perdu » : retire la personne de toutes les relances (réversible depuis la liste « Perdus » en bas de page). */
+function LostButton({ id }: { id: string }) {
+  return (
+    <form action={markLostRelance} className="mt-2 text-center">
+      <input type="hidden" name="id" value={id} />
+      <button className="rounded border border-outline px-2.5 py-1 text-xs text-muted hover:border-red-300 hover:bg-red-50 hover:text-red-700">Perdu : ne plus relancer</button>
+    </form>
+  );
+}
+
 function Card({ item, models, now }: { item: RelanceItem; models: number; now: Date }) {
   const file = relanceAttachment(item);
   const text = relanceMessage(item, models);
   const preview = text.split("\n").find((l) => l.trim()) ?? "";
   const recordUrl = `/admin/relances/envoyer?id=${encodeURIComponent(item.id)}&etape=${item.step}`;
   return (
-    <article className="rounded-xl border border-outline bg-white p-3 text-sm shadow-sm">
+    <article className="rounded-xl border border-outline bg-white p-3 text-sm shadow-sm transition-opacity has-[[data-sent]]:opacity-50">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold">{item.name || item.email}</p>
@@ -83,9 +95,11 @@ function Card({ item, models, now }: { item: RelanceItem; models: number; now: D
           {item.step >= 1 && item.reservedUntil ? (
             <p className="text-xs text-muted">Prix réservé jusqu&apos;au {deadlineLabel(item.reservedUntil)}</p>
           ) : null}
+          {item.lastSentAt ? <p className="text-xs text-muted">Dernier message envoyé {ago(item.lastSentAt, now)}</p> : null}
         </div>
         <Badge tone={item.offer === "extrait" ? "good" : "info"}>{item.offer === "extrait" ? "Extrait" : "Guide"}</Badge>
       </div>
+      <DossierBlock dossier={item.dossier} notes={item.notes} />
       {item.extrait ? (
         <p className="mt-1.5 rounded-md bg-sky-50 px-2 py-1 text-xs">
           📱 Extrait en ligne : score <strong>{item.extrait.score}</strong> ({extraitLevel(item.extrait.score) === "chaud" ? "🔥 chaud" : extraitLevel(item.extrait.score) === "tiede" ? "tiède" : "froid"}) ·{" "}
@@ -161,6 +175,7 @@ function Card({ item, models, now }: { item: RelanceItem; models: number; now: D
           ))}
         </ul>
       </details>
+      <LostButton id={item.id} />
       <PhoneFix id={item.id} />
     </article>
   );
@@ -190,6 +205,7 @@ function ProjectCard({ item, now }: { item: ProjectItem; now: Date }) {
           </div>
         </>
       )}
+      <LostButton id={item.id} />
       <PhoneFix id={item.id} />
     </article>
   );
@@ -210,7 +226,7 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
       ? await getDb().query.prospects.findFirst({ where: eq(schema.prospects.id, reopenedId), columns: { id: true, name: true, email: true, phone: true, offerReopenUntil: true } })
       : null;
   const startOfDay = new Date(now.getTime() - ((now.getTime() + 3_600_000) % 86_400_000));
-  const [queue, models, recentClients, projects, noWa] = await Promise.all([
+  const [queue, models, recentClients, projects, noWa, lost] = await Promise.all([
     relanceQueue(now),
     countPublishedPlans(),
     getDb().query.prospects.findMany({
@@ -221,6 +237,7 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
     }),
     projectQueue(now),
     noWhatsappList(),
+    lostList(),
   ]);
   const due = queue.filter((i) => i.due).sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
   const upcoming = queue.filter((i) => !i.due).sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
@@ -232,6 +249,7 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
+      <RefreshOnReturn />
       <PageTitle
         title="Relances WhatsApp"
         subtitle={`À envoyer aujourd'hui : ${due.length} message${due.length > 1 ? "s" : ""} · ${upcoming.length} à venir · ${recentClients.length} passé${recentClients.length > 1 ? "s" : ""} au Catalogue Premium en 7 jours`}
@@ -249,7 +267,8 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
           <li>Ouvrez cette page sur le téléphone où WhatsApp Business (653 76 99 98) est installé.</li>
           <li>Touchez le bouton vert : WhatsApp s&apos;ouvre sur la conversation, avec le message déjà écrit.</li>
           <li>Joignez le fichier indiqué (📎) depuis la galerie ou les fichiers du téléphone, puis envoyez.</li>
-          <li>Revenez ici : la carte a disparu, le message suivant reviendra tout seul le bon jour.</li>
+          <li>Revenez ici : la file se relit toute seule et la carte disparaît, le message suivant reviendra le bon jour (si la personne a du retard sur le calendrier, le message suivant, déjà dû, apparaît tout de suite dans sa colonne).</li>
+          <li>Quelqu&apos;un ne veut plus, ou n&apos;a pas les moyens : « Perdu : ne plus relancer » le retire de toutes les relances (liste « Perdus » en bas pour le remettre).</li>
         </ol>
         <p className="mt-2 text-xs text-muted">
           Une personne qui achète le Catalogue Premium sort toute seule de la liste. Vous n&apos;avez pas pu envoyer ? « Pas envoyé » en bas de page remet la carte.
@@ -387,6 +406,30 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
           </div>
         ) : null}
       </section>
+
+      {lost.length ? (
+        <section id="perdus" className="mt-6 rounded-2xl border border-outline bg-white p-4">
+          <h2 className="font-semibold">Perdus, retirés des relances ({lost.length})</h2>
+          <p className="mt-1 text-xs text-muted">Marqués « Perdu » à la main, ou jugés perdus par l&apos;IA (refus, pas les moyens, demande d&apos;arrêter). Une erreur ? Remettez-les dans la file.</p>
+          <ul className="mt-2 divide-y divide-outline/60 text-sm">
+            {lost.map((p) => (
+              <li key={p.id} className="flex items-start justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  {p.name || p.email} · <span className="text-muted">{p.aiStage === "perdu" && p.pipelineStage !== "perdu" ? "perdu selon l'IA" : "perdu à la main"}</span>
+                  {p.aiStage === "perdu" && p.aiSummary ? <span className="block text-xs text-foreground/70">{p.aiSummary}</span> : null}
+                  <Link href={`/admin/conversation/${p.id}`} className="text-xs font-semibold text-primary">
+                    conversation
+                  </Link>
+                </span>
+                <form action={restoreRelance}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <button className="shrink-0 rounded border border-outline px-2 py-0.5 text-xs hover:bg-background">Remettre dans la file</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {noWa.length ? (
         <section className="mt-6 rounded-2xl border border-outline bg-white p-4">

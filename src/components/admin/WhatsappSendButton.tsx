@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 
 /**
  * Bouton vert des relances : ouvre WhatsApp tout de suite (lien wa.me déjà prêt dans la page, aucun aller-retour
- * vers le serveur avant l'ouverture) et note l'envoi en arrière-plan. La carte se replie aussitôt.
+ * vers le serveur avant l'ouverture) et note l'envoi en arrière-plan. La carte s'estompe aussitôt, puis disparaît à la relecture de la file (4 s, ou dès le retour de WhatsApp : RefreshOnReturn).
  */
 export function WhatsappSendButton({ waUrl, recordUrl, children }: { waUrl: string; recordUrl: string; children: React.ReactNode }) {
   const router = useRouter();
@@ -25,7 +25,7 @@ export function WhatsappSendButton({ waUrl, recordUrl, children }: { waUrl: stri
 
   if (state === "sent") {
     return (
-      <p className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-700">
+      <p data-sent className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-700">
         ✓ Envoyé · <a href={waUrl} target="_blank" rel="noopener noreferrer" className="underline">rouvrir WhatsApp</a>
       </p>
     );

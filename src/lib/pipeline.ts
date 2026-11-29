@@ -31,6 +31,7 @@ export const STAGE_LABELS: Record<PipelineStage, string> = {
   client: "Client catalogue",
   projet: "Projet plans complets",
   desinscrit: "Désinscrit",
+  perdu: "Perdu",
 };
 
 /** J0 : livraison du guide sur WhatsApp, et entrée dans le pipeline (étape « séquence »). */
@@ -106,7 +107,8 @@ export async function runWhatsappSequence(now = new Date(), limit = 40) {
     const customer = await isCustomer(p.email, p.phone);
     const to = waNumber(p.phone);
     if (customer || p.waOptOutAt || p.waStep >= (waManual() ? RELANCE_STEP_COUNT : 3) || waManual() || !to || (!waEnabled() && !waManual())) {
-      const stage = classify(p, customer);
+      // « Perdu » à la main (email) : jamais reclassé chaud / tiède / froid.
+      const stage = p.status === "lost" && !customer ? "perdu" : classify(p, customer);
       await db.update(schema.prospects).set({ pipelineStage: stage, pipelineUpdatedAt: now, waNextAt: null, updatedAt: now }).where(eq(schema.prospects.id, p.id));
       out.classified++;
       continue;
@@ -225,7 +227,8 @@ export async function recordWhatsappReply(phoneDigits: string, stop: boolean) {
     if (stop) {
       await db.update(schema.prospects).set({ waOptOutAt: now, waNextAt: null, pipelineStage: "desinscrit", pipelineUpdatedAt: now, updatedAt: now }).where(eq(schema.prospects.id, p.id));
     } else {
-      const promote = p.pipelineStage === "tiede" || p.pipelineStage === "froid";
+      // Une personne « perdue » qui écrit de nouveau redevient visible (l'IA relit sa conversation ensuite).
+      const promote = p.pipelineStage === "tiede" || p.pipelineStage === "froid" || p.pipelineStage === "perdu";
       await db
         .update(schema.prospects)
         .set({ waRepliedAt: now, ...(promote ? { pipelineStage: "chaud" as const, pipelineUpdatedAt: now } : {}), updatedAt: now })
