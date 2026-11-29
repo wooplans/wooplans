@@ -5,14 +5,16 @@ import { responsiveImage } from "@/lib/media-size";
 import { phCapture } from "@/lib/posthog-browser";
 
 /**
- * Galerie en mosaïque (masonry) de la fiche en 2 étapes : la vue principale en grand, puis quelques vues en deux
- * colonnes de hauteurs différentes, pour montrer la maison sous plusieurs angles dès l'arrivée. Un toucher ouvre la
+ * Galerie de la fiche en 2 étapes : la vue principale en grand, puis deux vues côte à côte (la seconde annonce
+ * les vues restantes), pour montrer la maison sous plusieurs angles dès l'arrivée. Un toucher ouvre la
  * visionneuse plein écran, où l'on fait défiler toutes les vues au doigt.
  */
 
-/** Hauteurs des tuiles de la mosaïque (rendus 16:9 recadrés au centre) : le décalage des colonnes fait l'effet masonry. */
-const TILE_RATIOS = ["aspect-[4/5]", "aspect-square", "aspect-square", "aspect-[4/5]"];
-const TILES = TILE_RATIOS.length;
+/**
+ * Deux vues seulement sous la vue principale (29 nov., visiteurs Facebook en 3G) : 3 images au premier affichage,
+ * la vue principale en 640 px et les deux petites en 320 px ; les autres ne sont chargées qu'à l'ouverture de la visionneuse.
+ */
+const TILES = 2;
 
 export function MasonryGallery({ images, alt, slug }: { images: string[]; alt: string; slug: string }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -32,6 +34,8 @@ export function MasonryGallery({ images, alt, slug }: { images: string[]; alt: s
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             {...responsiveImage(images[0], [480, 640, 828], "(min-width: 1024px) 56vw, 50vw")}
+            width={960}
+            height={600}
             alt={alt}
             fetchPriority="high"
             decoding="async"
@@ -39,7 +43,7 @@ export function MasonryGallery({ images, alt, slug }: { images: string[]; alt: s
           />
         </button>
         {tiles.length > 0 ? (
-          <div className="mt-1.5 columns-2 gap-1.5 px-0 sm:mt-2 sm:gap-2">
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:mt-2 sm:gap-2">
             {tiles.map((src, i) => {
               const last = i === tiles.length - 1 && hidden > 0;
               return (
@@ -47,16 +51,16 @@ export function MasonryGallery({ images, alt, slug }: { images: string[]; alt: s
                   key={src}
                   type="button"
                   onClick={() => show(i + 1)}
-                  className="relative mb-1.5 block w-full break-inside-avoid overflow-hidden sm:mb-2 sm:rounded-xl"
+                  className="relative block w-full overflow-hidden sm:rounded-xl"
                   aria-label={last ? `Voir les ${images.length} vues` : `Agrandir la vue ${i + 2}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    {...responsiveImage(src, [320, 480], "50vw")}
+                    {...responsiveImage(src, [320], "50vw")}
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className={`${TILE_RATIOS[i]} w-full object-cover`}
+                    className="aspect-[16/10] w-full object-cover"
                   />
                   {last ? (
                     <span className="absolute inset-0 grid place-items-center bg-black/45 font-heading text-lg font-extrabold text-white">

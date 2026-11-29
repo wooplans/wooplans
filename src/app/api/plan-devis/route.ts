@@ -16,8 +16,9 @@ import { recordServerEvent } from "@/lib/tracking";
 import { UPSELL_CTA_ID, isUpsellCode } from "@/lib/upsell";
 import { PAY_COOKIE, createWajubCheckout, paymentProvider } from "@/lib/wajub";
 import { resolveOffre } from "@/lib/offres";
+import { etape1ProductId } from "@/lib/etapes";
 
-type Body = { slug?: string; name?: string; email?: string; phone?: string; countryCode?: string; discountCode?: string; provider?: string; offre?: string };
+type Body = { etape?: number; slug?: string; name?: string; email?: string; phone?: string; countryCode?: string; discountCode?: string; provider?: string; offre?: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,12 +30,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export async function POST(request: NextRequest) {
   const env = getEnv();
-  const productId = planProductId();
-  if (env.OFFRE_PROJET !== "1" || !productId) {
+  const body = (await request.json().catch(() => ({}))) as Body;
+  // Fiche en 2 étapes : produit Chariow de l'étape 1 (19 000), sans offre ni code de l'offre aux clients.
+  const etape1 = body.etape === 1 && Boolean(etape1ProductId());
+  const productId = etape1 ? etape1ProductId() : planProductId();
+  if (!etape1 && (env.OFFRE_PROJET !== "1" || !productId)) {
     return NextResponse.json({ error: "Le paiement en ligne n'est pas encore disponible. Écrivez-nous sur WhatsApp." }, { status: 503 });
   }
 
-  const body = (await request.json().catch(() => ({}))) as Body;
   const name = (body.name || "").trim().replace(/\s+/g, " ").slice(0, 100);
   const email = normalizeEmail(body.email || "");
   const phone = (body.phone || "").replace(/\D/g, "");
@@ -49,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez dans quelques minutes." }, { status: 429 });
   }
   // Même règle que l'affichage de la fiche : offre du lien de la pub (envoyée par le bouton), sinon du pays.
-  const offre = resolveOffre(body.offre, request.headers.get("cf-ipcountry"));
+  const offre = etape1 ? null : resolveOffre(body.offre, request.headers.get("cf-ipcountry"));
 
   const db = getDb();
   const visitorId = request.cookies.get(VISITOR_COOKIE)?.value || null;
@@ -63,7 +66,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Code de l'offre aux clients : achat repéré (mesure de l'offre, aucune déduction sur les plans complets).
-  const ctaId = isUpsellCode(discountCode) ? UPSELL_CTA_ID : "plan_devis";
+  const ctaId = etape1 ? "plan_etape1" : isUpsellCode(discountCode) ? UPSELL_CTA_ID : "plan_devis";
   const metaBrowser = metaAllowedForRequest(request) ? browserContext(request) : null;
   await db.insert(schema.checkoutIntents).values({
     id: intentId,
@@ -87,7 +90,8 @@ export async function POST(request: NextRequest) {
   // Retour sur le site d'où vient l'acheteur (le site public, ou l'aperçu pendant les essais).
   // Les codes promo sont ceux de Chariow : un achat avec code passe toujours par Chariow.
   // Offres avec catalogue : produits Chariow uniquement (Wajub ne connaît que le prix du plan et devis seul).
-  const provider = discountCode || offre ? "chariow" : paymentProvider(body.provider || request.cookies.get(PAY_COOKIE)?.value);
+  // Étape 1 : Chariow seulement (Wajub ne connaît que le prix du plan et devis seul, 14 900).
+  const provider = etape1 || discountCode || offre ? "chariow" : paymentProvider(body.provider || request.cookies.get(PAY_COOKIE)?.value);
   const checkout =
     provider === "wajub"
       ? await createWajubCheckout({

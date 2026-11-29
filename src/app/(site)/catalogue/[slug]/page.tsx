@@ -149,7 +149,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
                   Coût de construction estimé : <strong className="whitespace-nowrap text-primary">{budget}</strong>
                 </p>
               ) : null}
-              <TwoStepOffer plan={plan} offer={etapes} />
+              <TwoStepOffer plan={plan} />
             </div>
           </div>
 

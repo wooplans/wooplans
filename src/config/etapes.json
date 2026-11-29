@@ -1,9 +1,9 @@
 {
-  "_note": "Fiche modèle en 2 étapes (aperçu ?apercu=etapes, décision de Tao du 28 nov. 2026) : étape 1 = plan et devis du modèle, étape 2 = plans complets personnalisés, au prix réduit pour les acheteurs de l'étape 1 (prix normal : src/lib/custom-plans.ts). Duplex 280 000 : à confirmer par Tao. Tant que chariowProductId est vide, le bouton d'achat ouvre WhatsApp.",
+  "_note": "Fiche modèle en 2 étapes (aperçu ?apercu=etapes, décisions de Tao des 28 et 29 nov. 2026) : étape 1 = plan et devis du modèle à 19 000 (produit Chariow prd_fzuj8cse), étape 2 = plans complets au prix réservé aux acheteurs de l'étape 1 (villa 180 000, duplex 280 000 ; prix normal dans src/lib/custom-plans.ts).",
   "etape1": 19000,
   "etape2": {
     "villa": 180000,
     "duplex": 280000
   },
-  "chariowProductId": ""
+  "chariowProductId": "prd_fzuj8cse"
 }

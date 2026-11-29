@@ -1,7 +1,8 @@
 import type { FaqItem } from "@/components/Faq";
 import { PaymentMethods } from "@/components/ProjectOffer";
 import { CUSTOM_PLAN_DELIVERY, type CustomPlanOffer } from "@/lib/custom-plans";
-import { etape1Price, etape2Offer } from "@/lib/etapes";
+import { PlanDevisButton } from "@/components/PlanDevisButton";
+import { etape1Price, etape1ProductId, etape2Offer } from "@/lib/etapes";
 import { formatFcfa } from "@/lib/plans";
 import { whatsappLink } from "@/lib/site";
 
@@ -24,7 +25,14 @@ export function etape1Link(plan: Plan) {
   return whatsappLink(`Bonjour WOOPLANS, je veux télécharger le plan et devis du modèle ${plan.code} (${plan.name}) à ${formatFcfa(etape1Price())}.`);
 }
 
+/**
+ * Bouton d'achat de l'étape 1 : formulaire court puis paiement Chariow (produit de src/config/etapes.json) ;
+ * WhatsApp si aucun produit n'est renseigné.
+ */
 export function Etape1Button({ plan, ctaId, className, label = "Télécharger le plan et devis" }: { plan: Plan; ctaId: string; className: string; label?: string }) {
+  if (etape1ProductId()) {
+    return <PlanDevisButton plan={plan} label={label} ctaId={ctaId} className={className} etape1Price={etape1Price()} />;
+  }
   return (
     <a href={etape1Link(plan)} target="_blank" rel="noopener" data-cta={ctaId} data-plan={plan.slug} className={className}>
       {label}
@@ -32,9 +40,8 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
   );
 }
 
-/** Carte d'achat du haut de la fiche, allégée : ce qu'on reçoit en une ligne, le prix, le bouton ; l'étape 2 en une ligne. */
-export function TwoStepOffer({ plan, offer }: { plan: Plan; offer: CustomPlanOffer }) {
-  const step2 = etape2Offer(plan.category, offer.price);
+/** Carte d'achat du haut de la fiche : ce qu'on reçoit en une ligne, le prix, le bouton (l'étape 2 est expliquée plus bas). */
+export function TwoStepOffer({ plan }: { plan: Plan }) {
   return (
     <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border border-outline bg-surface p-4 shadow-sm sm:p-5">
       <div className="flex items-start justify-between gap-3">
@@ -52,13 +59,6 @@ export function TwoStepOffer({ plan, offer }: { plan: Plan; offer: CustomPlanOff
         <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
       </div>
       <PaymentMethods className="mt-2.5 justify-center" />
-      {step2 ? (
-        <p className="mt-3 border-t border-outline pt-3 text-[13px] leading-snug text-foreground/75">
-          <span className="font-semibold text-foreground">Étape 2, si vous voulez :</span> plans complets adaptés à votre terrain,{" "}
-          <strong className="whitespace-nowrap text-foreground">{formatFcfa(step2.price)}</strong>{" "}
-          <span className="whitespace-nowrap text-foreground/45 line-through">{formatFcfa(step2.fullPrice)}</span>
-        </p>
-      ) : null}
     </div>
   );
 }

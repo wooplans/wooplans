@@ -14,3 +14,7 @@ test("étape 2 : pas de prix fixe pour un immeuble ni sans prix normal", () => {
   assert.equal(etape2Offer("immeuble", 500000), null);
   assert.equal(etape2Offer("villa", null), null);
 });
+
+test("étape 2 : duplex 300 000 → 280 000 (décision de Tao, 29 nov.)", () => {
+  assert.deepEqual(etape2Offer("duplex", 300000), { fullPrice: 300000, price: 280000, saving: 20000 });
+});

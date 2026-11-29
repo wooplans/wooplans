@@ -21,6 +21,8 @@ import { parseBrowserContext, sendMetaEventInBackground } from "@/lib/meta-capi"
 import { GUIDE } from "@/lib/guide";
 import { EXTRAIT_MODELS, LEAD_CTA_IDS, leadOfferByProduct, WHATSAPP_BUSINESS_NUMBER, type LeadOffer } from "@/lib/lead-offers";
 import { merciWhatsappText, orderCode } from "@/lib/order-code";
+import { etape1ProductId, etape2Offer } from "@/lib/etapes";
+import { customPlanOffer } from "@/lib/custom-plans";
 
 function customerCountry(customer: { phone?: ChariowPhone; country?: string | { code?: string } | null }) {
   const c = customer.country;
@@ -142,7 +144,7 @@ export async function processSaleEvent(payload: ChariowSalePayload, provider: Sa
   const sale = payload.sale;
   const productId = payload.product?.id;
   if (!sale?.id || !productId) return "invalid_payload";
-  if (planProductId() && productId === planProductId()) return processPlanSale(payload, status, provider);
+  if ((planProductId() && productId === planProductId()) || productId === etape1ProductId()) return processPlanSale(payload, status, provider);
   const leadOffer = leadOfferByProduct(productId);
   if (leadOffer) return processGuideSale(payload, status, leadOffer);
   // Offres « plan et devis » arrêtées le 22 nov. 2026 (src/config/offres.json vide) : les anciennes ventes restent reconnues
@@ -473,10 +475,12 @@ Contactez le client pour savoir quel modèle lui envoyer.`,
   const to = email ?? intent.email;
   const downloadUrl = siteUrl(`/api/plan-devis/${intent.id}`);
   const promoPurchase = intent.ctaId === UPSELL_CTA_ID;
+  // Fiche en 2 étapes : l'acheteur garde le prix réduit des plans complets (étape 2), rappelé dans l'email et le CRM.
+  const etape2 = payload.product?.id === etape1ProductId() ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
   if (to) {
-    // Offre aux clients (24 h après ce paiement) : un souci de lecture des modèles ne bloque jamais la livraison.
-    const upsell = await buildUpsellEmail({ planSlug: plan.slug, paidAt: values.occurredAt, country }).catch(() => null);
-    const mail = planDevisEmail({ name, planName: plan.name, planCode: plan.code, downloadUrl, upsell });
+    // Offre aux clients (24 h après ce paiement) : pas pour l'étape 1, dont la suite est l'étape 2.
+    const upsell = etape2 ? null : await buildUpsellEmail({ planSlug: plan.slug, paidAt: values.occurredAt, country }).catch(() => null);
+    const mail = planDevisEmail({ name, planName: plan.name, planCode: plan.code, downloadUrl, upsell, etape2Price: etape2?.price });
     await sendEmail({ to, ...mail, template: "plan_devis" });
   }
 
@@ -491,7 +495,9 @@ Contactez le client pour savoir quel modèle lui envoyer.`,
     planLabel: plan.code,
     channel: "site",
     stage: "demande",
-    projectDetails: promoPurchase ? `${PLAN_PAID_NOTE} Acheté avec le code ${UPSELL.code} (offre aux clients).` : PLAN_PAID_NOTE,
+    projectDetails: etape2
+      ? `Étape 1 payée (plan et devis, fiche en 2 étapes). Plans complets au prix réservé : ${etape2.price.toLocaleString("fr-FR")} FCFA au lieu de ${etape2.fullPrice.toLocaleString("fr-FR")}.`
+      : promoPurchase ? `${PLAN_PAID_NOTE} Acheté avec le code ${UPSELL.code} (offre aux clients).` : PLAN_PAID_NOTE,
     catalogueCredit: 0,
     nextFollowUpAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
     utmSource: visitor?.utmSource ?? null,
