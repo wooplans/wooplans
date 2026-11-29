@@ -8,7 +8,9 @@ export const INTENT_COOKIE = "wp_intent";
 
 export type MemberToken = { kind: "member"; sub: string; ver: number; exp: number };
 export type AdminToken = { kind: "admin"; sub: string; exp: number };
-type Token = MemberToken | AdminToken;
+/** Lien de connexion envoyé à la main sur WhatsApp (admin → ventes) : ne sert qu'à ouvrir une session, jamais comme cookie. */
+export type MemberLinkToken = { kind: "member-link"; sub: string; ver: number; exp: number };
+type Token = MemberToken | AdminToken | MemberLinkToken;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -44,3 +46,5 @@ export const cookieOptions = (maxAgeSeconds: number) => ({
 
 export const MEMBER_SESSION_DAYS = 180;
 export const ADMIN_SESSION_DAYS = 14;
+/** Durée de validité du lien de connexion WhatsApp (il cesse aussi de fonctionner après un nouveau code ou une révocation). */
+export const MEMBER_LINK_DAYS = 60;
