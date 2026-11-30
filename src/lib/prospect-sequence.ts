@@ -115,3 +115,16 @@ export function offreKindForStep(step: number): OffreEmailKind {
 export function discountedOffrePrice(price: number, discount: number) {
   return Math.max(0, price - Math.max(0, discount));
 }
+
+/**
+ * Séquence « etape1 » (fiche en 2 étapes, décision de Tao du 30 nov. 2026) : paiement abandonné ou échoué du plan et
+ * devis à 19 000 FCFA. 3 emails : aide au paiement (1 h), ce que contient le plan et devis et la suite (24 h), dernier
+ * rappel (72 h). Pas de réduction, pas de Catalogue Premium.
+ */
+export const ETAPE1_DELAYS_HOURS = [1, 24, 72];
+
+export type Etape1EmailKind = "help" | "value" | "last";
+
+export function etape1KindForStep(step: number): Etape1EmailKind {
+  return (["help", "value", "last"] as const)[Math.min(Math.max(step, 0), 2)];
+}

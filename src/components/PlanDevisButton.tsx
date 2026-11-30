@@ -37,7 +37,7 @@ type Props = {
 };
 
 /**
- * Achat du plan et devis d'un modèle : formulaire court (nom, email, numéro) puis paiement Chariow ou Wajub.
+ * Achat du plan et devis d'un modèle : formulaire court (nom, numéro WhatsApp, email facultatif) puis paiement Chariow ou Wajub.
  * Le modèle est enregistré avec l'achat, ce qui permet de livrer le bon document.
  */
 export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, etape1Price }: Props) {
@@ -289,11 +289,12 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
             <input id={`pd-name-${plan.slug}`} name="name" required minLength={2} autoComplete="name" defaultValue={buyer?.name} placeholder="Kouame Diallo" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor={`pd-email-${plan.slug}`}>Email</label>
+            <label className="label" htmlFor={`pd-email-${plan.slug}`}>
+              Email <span className="font-normal text-muted">(facultatif)</span>
+            </label>
             <input
               id={`pd-email-${plan.slug}`}
               name="email"
-              required
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -301,7 +302,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
               placeholder="vous@exemple.com"
               className="input"
             />
-            <p className="mt-1 text-xs text-muted">Même si votre email n&apos;est pas actif, vous recevez aussi sur WhatsApp.</p>
+            <p className="mt-1 text-xs text-muted">Sans email, vous recevez votre plan et devis sur WhatsApp.</p>
           </div>
           <div>
             <label className="label" htmlFor={`pd-phone-${plan.slug}`}>WhatsApp</label>

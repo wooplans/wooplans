@@ -3,7 +3,7 @@ import { getDb, schema } from "@/db";
 import { offreById, relanceDiscount } from "@/lib/offres";
 import { catalogueProductIds } from "@/lib/chariow";
 import { randomId } from "@/lib/crypto";
-import { extraitSequenceEmail, giftReminderEmail, guideRelanceEmail, guideSequenceEmail, offreRelanceEmail, prospectEmail, sendEmail, welcomeEmail } from "@/lib/email";
+import { etape1RelanceEmail, extraitSequenceEmail, giftReminderEmail, guideRelanceEmail, guideSequenceEmail, offreRelanceEmail, prospectEmail, sendEmail, welcomeEmail } from "@/lib/email";
 import { EXTRAIT_DELAYS_HOURS, EXTRAIT_PROJECT_STEP, extraitKindForStep, GUIDE, GUIDE_CTA_ID, GUIDE_DELAYS_HOURS, GUIDE_PATH, GUIDE_RELANCE_DELAYS_HOURS, guideKindForStep, guideProductId, guideRelanceKindForStep } from "@/lib/guide";
 import { getEnv, siteUrl } from "@/lib/env";
 import { EXTRAIT_MODELS, EXTRAIT_SUITE_PATH, LEAD_CTA_IDS, leadProductIds } from "@/lib/lead-offers";
@@ -15,6 +15,8 @@ import {
   DEFAULT_PROSPECT_SEQUENCE,
   deliveryStopsSequence,
   discountedOffrePrice,
+  ETAPE1_DELAYS_HOURS,
+  etape1KindForStep,
   OFFRE_DELAYS_HOURS,
   offreKindForStep,
   emailKindForStep,
@@ -30,6 +32,9 @@ import { cataloguePrice, catalogueReservedPrice, whatsappLink } from "@/lib/site
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { endsText } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
+import { etape1Price, etape2Offer } from "@/lib/etapes";
+import { customPlanOffer } from "@/lib/custom-plans";
+import { isFallbackEmail } from "@/lib/fallback-email";
 
 const SETTINGS_KEY = "prospect_sequence";
 
@@ -64,11 +69,13 @@ type ProspectEventInput = {
   kind?: SequenceKind;
 };
 
-type SequenceKind = "relance" | "bienvenue" | "offre" | "guide" | "guide_relance" | "extrait";
+type SequenceKind = "relance" | "bienvenue" | "offre" | "guide" | "guide_relance" | "extrait" | "etape1";
 
 const delaysFor = (kind: SequenceKind, settings: ProspectSequenceSettings) =>
   kind === "bienvenue"
     ? WELCOME_DELAYS_HOURS
+    : kind === "etape1"
+      ? ETAPE1_DELAYS_HOURS
     : kind === "offre"
       ? OFFRE_DELAYS_HOURS
       : kind === "guide"
@@ -356,6 +363,18 @@ async function afterSend(
 }
 
 /** Dernière offre tentée par ce prospect sur une fiche modèle (modèle et prix), pour personnaliser la relance. */
+/** Plan et devis de l'étape 1 que la personne a tenté d'acheter (dernière intention « plan_etape1 »). */
+async function etape1Info(email: string) {
+  const db = getDb();
+  const intent = await db.query.checkoutIntents.findFirst({
+    where: and(eq(schema.checkoutIntents.email, email), eq(schema.checkoutIntents.ctaId, "plan_etape1"), isNotNull(schema.checkoutIntents.planSlug)),
+    orderBy: desc(schema.checkoutIntents.createdAt),
+    columns: { planSlug: true },
+  });
+  if (!intent?.planSlug) return null;
+  return db.query.plans.findFirst({ where: eq(schema.plans.slug, intent.planSlug), columns: { slug: true, code: true, name: true, category: true } });
+}
+
 async function offreInfo(email: string) {
   const db = getDb();
   const intent = await db.query.checkoutIntents.findFirst({
@@ -441,6 +460,38 @@ export async function runProspectSequence(now = new Date()) {
       .where(and(eq(schema.prospects.id, p.id), eq(schema.prospects.nextEmailAt, p.nextEmailAt!)))
       .returning({ id: schema.prospects.id });
     if (claimed.length === 0) continue;
+
+    // Séquence « etape1 » : relance du plan et devis à 19 000 de la fiche en 2 étapes.
+    if (p.sequenceKind === "etape1") {
+      // Acheteur sans email (adresse de repli, boîte de WOOPLANS) : aucun email, la relance se fait sur WhatsApp.
+      if (isFallbackEmail(p.email)) {
+        result.finished++;
+        continue;
+      }
+      const plan = await etape1Info(p.email);
+      const step2 = plan ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
+      const params = new URLSearchParams({ achat: "1", utm_source: "email", utm_medium: "relance", utm_campaign: `etape1_${step + 1}` });
+      const mail = etape1RelanceEmail({
+        kind: etape1KindForStep(step),
+        name: p.name,
+        failed: p.lastEvent === "failed",
+        plan: plan ? { code: plan.code, name: plan.name } : null,
+        price: etape1Price(),
+        etape2Price: step2?.price ?? null,
+        checkoutUrl: siteUrl(`${plan ? `/catalogue/${plan.slug}` : "/catalogue"}?${params.toString()}`),
+        whatsappUrl: whatsappLink(
+          p.lastEvent === "failed"
+            ? `Bonjour WOOPLANS, mon paiement du plan et devis${plan ? ` du modèle ${plan.code}` : ""} n'a pas abouti, pouvez-vous m'aider ?`
+            : `Bonjour WOOPLANS, j'ai une question sur le plan et devis${plan ? ` du modèle ${plan.code}` : ""}.`,
+          getEnv().WHATSAPP_NUMBER || undefined,
+        ),
+        unsubscribe: await unsubscribeUrl(p.email, "prospects"),
+      });
+      const sentEtape1 = await sendEmail({ to: p.email, ...mail, template: `etape1_${step + 1}`, headers: await unsubscribeHeaders(p.email, "prospects") });
+      await afterSend(p, step, delays, sentEtape1.ok, now, result);
+      await pause(400);
+      continue;
+    }
 
     // Séquence « offre » : email du modèle et du prix de l'offre que la personne a tenté d'acheter.
     if (p.sequenceKind === "offre") {
@@ -647,7 +698,7 @@ export async function enrollStaleIntents(now = new Date()) {
         utmSource: visitor?.utmSource ?? null,
         utmCampaign: visitor?.utmCampaign ?? null,
         startSequence: true,
-        ...(intent.offer ? { kind: "offre" as const } : {}),
+        ...(intent.offer ? { kind: "offre" as const } : intent.ctaId === "plan_etape1" ? { kind: "etape1" as const } : {}),
       });
       if (outcome === "created") enrolled++;
     }

@@ -457,6 +457,58 @@ export function offreRelanceEmail(p: OffreRelanceParams) {
   return { subject, html: layout(subject, body, p.unsubscribe), text: `${text}\n\nNe plus recevoir ces emails : ${p.unsubscribe}` };
 }
 
+/**
+ * Relance du plan et devis de l'étape 1 (fiche en 2 étapes) après un paiement abandonné ou échoué :
+ * aide au paiement, contenu et suite (plans complets au prix réservé), dernier rappel. Jamais d'échéance inventée.
+ */
+export function etape1RelanceEmail(p: {
+  kind: "help" | "value" | "last";
+  name?: string | null;
+  failed: boolean;
+  plan: { code: string; name: string } | null;
+  price: number;
+  etape2Price: number | null;
+  checkoutUrl: string;
+  whatsappUrl: string;
+  unsubscribe: string;
+}) {
+  const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
+  const helloText = p.name ? `Bonjour ${p.name},` : "Bonjour,";
+  const model = p.plan ? `du modèle ${p.plan.code}` : "de votre modèle";
+  const modelHtml = p.plan ? `du modèle <strong>${escape(p.plan.name)}</strong>` : "de votre modèle";
+  const price = formatFcfa(p.price);
+  const contents = ["Le plan avec les dimensions de chaque pièce", "Le coût de construction, poste par poste", "La taille de terrain qu'il vous faut"];
+  const priceLine = `<p>Prix : <strong>${escape(price)}</strong>, paiement unique par Mobile Money ou carte. PDF sur votre téléphone dès le paiement.</p>`;
+  const help = `<p style="color:#6B7280;font-size:14px">Un souci de paiement ou une question ? <a href="${p.whatsappUrl}" style="color:#0F5B59;font-weight:600">Écrivez-nous sur WhatsApp</a>, nous répondons rapidement.</p>`;
+  const helpText = `Un souci ou une question ? WhatsApp : ${p.whatsappUrl}`;
+  let subject: string;
+  let body: string;
+  let text: string;
+  if (p.kind === "help") {
+    subject = p.failed ? "Votre paiement n'a pas abouti : on vous aide" : `Votre plan et devis ${model} vous attend`;
+    const intro = p.failed
+      ? `Votre paiement du plan et devis ${model} n'a pas abouti. Cela arrive souvent avec le Mobile Money : solde insuffisant, validation non confirmée sur le téléphone ou réseau lent.`
+      : `Vous avez commencé à commander le plan et devis ${model}, mais le paiement n'a pas été finalisé.`;
+    const tips = p.failed
+      ? `<p>Pour réessayer :</p><ul style="padding-left:20px"><li>vérifiez votre solde et gardez votre téléphone à portée pour valider ;</li><li>ou choisissez un autre moyen de paiement (autre opérateur, carte bancaire).</li></ul>`
+      : "<p>Reprenez en un clic, vos informations sont gardées.</p>";
+    body = `<p>${hello}</p><p>${escape(intro)}</p>${tips}${button(p.checkoutUrl, "Reprendre mon achat")}${bulletList(contents)}${priceLine}${help}`;
+    text = `${helloText}\n\n${intro}\n\nReprendre mon achat : ${p.checkoutUrl}\n\n${contents.map((c) => `- ${c}`).join("\n")}\nPrix : ${price}\n${helpText}`;
+  } else if (p.kind === "value") {
+    subject = `Ce que vous recevez avec le plan et devis ${model}`;
+    const next = p.etape2Price
+      ? `<p>Ensuite, si vous le souhaitez, nos architectes adaptent la maison à votre terrain et réalisent vos plans complets, au prix réservé de <strong>${escape(formatFcfa(p.etape2Price))}</strong> pour les acheteurs du plan et devis.</p>`
+      : "";
+    body = `<p>${hello}</p><p>Avant de construire, deux questions comptent : la maison vous convient-elle, et combien va-t-elle coûter ? Le plan et devis ${modelHtml} y répond :</p>${bulletList(contents)}${next}${button(p.checkoutUrl, "Télécharger mon plan et devis")}${priceLine}${help}`;
+    text = `${helloText}\n\nLe plan et devis ${model} :\n${contents.map((c) => `- ${c}`).join("\n")}\n\n${p.checkoutUrl}\nPrix : ${price}\n${helpText}`;
+  } else {
+    subject = "Dernier message au sujet de votre plan et devis";
+    body = `<p>${hello}</p><p>C'est notre dernier message à ce sujet. Si vous préparez la construction de votre maison, le plan et devis ${modelHtml} vous aidera à valider le modèle et à connaître son coût avant de vous lancer.</p>${button(p.checkoutUrl, "Télécharger mon plan et devis")}${bulletList(contents)}${priceLine}${help}`;
+    text = `${helloText}\n\nC'est notre dernier message à ce sujet.\n\n${p.checkoutUrl}\nPrix : ${price}\n${helpText}`;
+  }
+  return { subject, html: layout(subject, body, p.unsubscribe), text: `${text}\n\nNe plus recevoir ces emails : ${p.unsubscribe}` };
+}
+
 /* ─────────────── Plan et devis offert, puis séquence de bienvenue ─────────────── */
 
 /** Cadeau : le plan et devis du modèle choisi, avec le lien de téléchargement personnel. */
