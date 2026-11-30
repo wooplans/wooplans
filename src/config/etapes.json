@@ -3,15 +3,15 @@
   "etape1": 19000,
   "_noteOffre": "Offre du jour (décision de Tao du 30 nov. 2026, sur le modèle de l'ancienne page shop.wooplans.com) : prix barré et bandeau « -50 % · offre valable ce <jour> », renouvelé chaque jour à minuit (heure du visiteur).",
   "etape1Barre": 38000,
-  "_noteBonus": "Bonus offert avec le plan et devis : le catalogue PDF de la catégorie (villas ou duplex). total = nombre de modèles dans ce PDF (la fiche annonce total - 1 « autres » modèles). pdf = clé R2 (bucket MEDIA) du PDF ; vide tant que Tao ne l'a pas envoyé (le lien de téléchargement n'apparaît alors pas, à envoyer à la main).",
+  "_noteBonus": "Bonus offert avec le plan et devis : le catalogue PDF de la catégorie (villas ou duplex). total = nombre de modèles dans ce PDF (la fiche annonce total - 1 « autres » modèles). pdf = clé R2 (bucket MEDIA) du PDF ; PDF envoyés par Tao le 30 nov. 2026 (57 villas, 40 duplex), déposés par .github/workflows/bonus-catalogue-pdf.yml.",
   "bonus": {
     "villa": {
-      "total": 58,
-      "pdf": ""
+      "total": 57,
+      "pdf": "private/bonus/catalogue-villas.pdf"
     },
     "duplex": {
-      "total": 42,
-      "pdf": ""
+      "total": 40,
+      "pdf": "private/bonus/catalogue-duplex.pdf"
     }
   },
   "_noteGarantie": "Garantie satisfait ou remboursé (engagement de Tao du 30 nov. 2026) : délai en jours après l'achat.",

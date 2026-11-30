@@ -1,0 +1,32 @@
+name: Bonus de la fiche (catalogue PDF villas / duplex)
+
+# Dépose les 2 PDF du catalogue (envoyés par Tao le 30 nov. 2026 sur Google Drive) dans le bucket R2 du site (binding MEDIA),
+# sous private/bonus/ : servis seulement aux acheteurs du plan et devis par /api/plan-devis/<id>/bonus (clés dans src/config/etapes.json).
+on:
+  push:
+    branches: ["master", "claude/**"]
+    paths: [".github/workflows/bonus-catalogue-pdf.yml"]
+  workflow_dispatch:
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Téléchargement depuis Google Drive et envoi dans R2
+        run: |
+          set -e
+          put() {
+            curl -fsSL -o "$2.pdf" "https://drive.usercontent.google.com/download?id=$1&export=download&confirm=t"
+            head -c 5 "$2.pdf" | grep -q "%PDF" || { echo "$2 : pas un PDF"; exit 1; }
+            ls -l "$2.pdf"
+            npx --yes wrangler@4 r2 object put "plans-catalogue-images/private/bonus/$2.pdf" --file "$2.pdf" --content-type application/pdf --remote
+          }
+          put 1drzEOB7EaYBweCJ4TbKooZ9zOauqyaDT catalogue-villas
+          put 1v5wsRLNCenSdXRvi6mkAZmoNTV2E84Xe catalogue-duplex

@@ -142,7 +142,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
             </div>
             <div>
               <h1 className="text-[25px] font-extrabold leading-tight tracking-tight md:text-4xl">
-                Obtenez le plan et devis de la {CATEGORY_LABELS[plan.category].toLowerCase()} {plan.code}
+                Obtenez le plan et devis {plan.category === "duplex" ? "du duplex" : "de la villa"} {plan.code}
               </h1>
               <p className="mt-1.5 text-[15px] text-foreground/75">
                 Téléchargez-le maintenant et commencez à préparer la construction de votre maison.
