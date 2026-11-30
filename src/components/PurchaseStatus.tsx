@@ -24,6 +24,8 @@ type Status = {
   offre?: { id: string; price: number } | null;
   /** Fiche en 2 étapes : prix réservé des plans complets pour cet acheteur de l'étape 1. */
   etape2?: { price: number; fullPrice: number; saving: number } | null;
+  /** Bonus de l'étape 1 : catalogue PDF de la catégorie. */
+  bonus?: { url: string; label: string; count: number } | null;
 };
 
 const fcfa = (n: number) => `${n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ")} FCFA`;
@@ -132,6 +134,12 @@ export function PurchaseStatus({ intentId, pixelId }: { intentId?: string; pixel
           est aussi envoyé par email.
         </p>
         <a href={data.download} className="btn-cta mt-8 px-8 py-4 text-base">Télécharger mon plan et devis</a>
+        {data.bonus ? (
+          <div className="mt-6 rounded-2xl border-2 border-dashed border-primary/40 p-4">
+            <p className="font-bold">🎁 Votre bonus : {data.bonus.count} autres {data.bonus.label} en PDF</p>
+            <a href={data.bonus.url} className="mt-3 inline-block rounded-full border-2 border-primary px-6 py-2.5 text-sm font-bold text-primary">Télécharger mon bonus</a>
+          </div>
+        ) : null}
         {data.etape2 ? <Etape2Next etape2={data.etape2} /> : data.upsell ? <UpsellOffer upsell={data.upsell} /> : null}
       </div>
     );

@@ -6,6 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 const here = path.dirname(new URL(import.meta.url).pathname);
 const fonts = path.resolve(here, "../../src/app/fonts");
+// « node build.mjs prix » : variante avec le prix (19 000 FCFA) au-dessus du bouton, sortie dans out-prix/.
+const PRIX = process.argv.includes("prix");
+const OUT = PRIX ? "out-prix" : "out";
 const MODELES = [
   ["V3-037", "Villa", 3, 164, "Plain-pied"],
   ["V4-005", "Villa", 4, 201, "Plain-pied"],
@@ -34,22 +37,23 @@ ul{list-style:none;margin-top:16px;align-self:stretch;padding-left:70px}
 li{font-family:Inter,sans-serif;font-weight:500;font-size:34px;line-height:1.5}
 li b{color:#E7C36C;margin-right:16px}
 .cta{margin-top:26px;width:100%;background:#F08A2E;color:#1E2933;border-radius:999px;text-align:center;font-weight:800;font-size:48px;padding:30px 20px;box-shadow:0 10px 0 #b8611a}
+.prix{margin-top:18px;font-weight:800;font-size:30px;color:#E7C36C}.prix small{font-size:28px;font-weight:700;color:#fff;opacity:.85;margin-right:6px}.prix span{font-size:64px;color:#fff;letter-spacing:-1px}
 .note{margin-top:22px;font-family:Inter,sans-serif;font-size:27px;color:rgba(255,255,255,.75)}
 </style></head><body>
 <div class="top"><img class="logo" src="${logo}"><h1>VOUS AVEZ UN TERRAIN ?</h1><p class="sub">Commencez par le plan et le devis</p></div>
 <div class="photo"><span class="pill">${type} · ${ch} chambres · ${m2} m² · ${niv}</span></div>
 <div class="bas"><p class="etape">Modèle ${code}</p>
 <ul><li><b>✓</b>Le plan coté de chaque pièce</li><li><b>✓</b>Le coût de construction, poste par poste</li><li><b>✓</b>La taille de terrain qu'il vous faut</li></ul>
-<div class="cta">Télécharger son plan et devis</div>
+${PRIX ? `<p class="prix"><small>à partir de</small> <span>19 000</span> FCFA</p>` : ""}<div class="cta">Télécharger son plan et devis</div>
 <p class="note">PDF sur votre téléphone · Mobile Money · wooplans.com</p></div>
 </body></html>`;
 const browser = await chromium.launch();
 const p = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
-fs.mkdirSync(path.join(here, "out"), { recursive: true });
+fs.mkdirSync(path.join(here, OUT), { recursive: true });
 for (const m of MODELES) {
   await p.setContent(page(m), { waitUntil: "load" });
   await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: path.join(here, "out", `${m[0]}.jpg`), type: "jpeg", quality: 90 });
+  await p.screenshot({ path: path.join(here, OUT, `${m[0]}.jpg`), type: "jpeg", quality: 90 });
   console.log(m[0]);
 }
 await browser.close();

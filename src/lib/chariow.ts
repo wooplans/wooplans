@@ -21,7 +21,7 @@ import { parseBrowserContext, sendMetaEventInBackground } from "@/lib/meta-capi"
 import { GUIDE } from "@/lib/guide";
 import { EXTRAIT_MODELS, LEAD_CTA_IDS, leadOfferByProduct, WHATSAPP_BUSINESS_NUMBER, type LeadOffer } from "@/lib/lead-offers";
 import { merciWhatsappText, orderCode } from "@/lib/order-code";
-import { etape1ProductId, etape2Offer } from "@/lib/etapes";
+import { etape1Bonus, etape1ProductId, etape2Offer } from "@/lib/etapes";
 import { customPlanOffer } from "@/lib/custom-plans";
 
 function customerCountry(customer: { phone?: ChariowPhone; country?: string | { code?: string } | null }) {
@@ -499,7 +499,10 @@ Contactez le client pour savoir quel modèle lui envoyer.`,
   if (to) {
     // Offre aux clients (24 h après ce paiement) : pas pour l'étape 1, dont la suite est l'étape 2.
     const upsell = etape2 ? null : await buildUpsellEmail({ planSlug: plan.slug, paidAt: values.occurredAt, country }).catch(() => null);
-    const mail = planDevisEmail({ name, planName: plan.name, planCode: plan.code, downloadUrl, upsell, etape2Price: etape2?.price });
+    // Bonus de l'étape 1 : le catalogue PDF de la catégorie, dès que son fichier est en ligne (src/config/etapes.json).
+    const bonus = etape2 ? etape1Bonus(plan.category) : null;
+    const bonusInfo = bonus?.pdfKey ? { url: siteUrl(`/api/plan-devis/${intent.id}/bonus`), label: bonus.label, count: bonus.others } : null;
+    const mail = planDevisEmail({ name, planName: plan.name, planCode: plan.code, downloadUrl, upsell, etape2Price: etape2?.price, bonus: bonusInfo });
     await sendEmail({ to, ...mail, template: "plan_devis" });
   }
 

@@ -234,6 +234,8 @@ export function planDevisEmail(params: {
   upsell?: UpsellEmail | null;
   /** Fiche en 2 étapes : prix réduit des plans complets (étape 2) pour cet acheteur, rappelé dans l'email. */
   etape2Price?: number | null;
+  /** Bonus de l'étape 1 : catalogue PDF de la catégorie (villas ou duplex). */
+  bonus?: { url: string; label: string; count: number } | null;
 }) {
   const etape2 = params.etape2Price ? `${params.etape2Price.toLocaleString("fr-FR").replace(/ | /g, " ")} FCFA` : null;
   const subject = params.upsell
@@ -244,6 +246,7 @@ export function planDevisEmail(params: {
   const html = layout(subject, `<p>${hello}</p><p>Merci pour votre achat. Le plan et devis du modèle <strong>${escape(params.planName)}</strong> (réf. ${escape(params.planCode)}) est prêt : plan de distribution avec les dimensions, surfaces des pièces, terrain minimum estimé et devis détaillé.</p>
 ${button(params.downloadUrl, "Télécharger mon plan et devis")}
 <p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Le document est marqué à votre nom.</p>
+${params.bonus ? `<p style="margin-top:24px;font-weight:700">🎁 Votre bonus : ${params.bonus.count} autres ${escape(params.bonus.label)} en PDF</p><p>Notre catalogue des ${escape(params.bonus.label)}, offert avec votre plan et devis, pour comparer avant de choisir.</p>${button(params.bonus.url, "Télécharger mon bonus")}` : ""}
 ${params.upsell ? upsellBlock(params.upsell) : ""}
 ${
     etape2
@@ -258,6 +261,7 @@ ${button(whatsapp, "Discuter sur WhatsApp")}`);
     `Merci pour votre achat. Le plan et devis du modèle ${params.planName} (réf. ${params.planCode}) est prêt.`,
     `Télécharger : ${params.downloadUrl}`,
     "Ce lien est personnel. Le document est marqué à votre nom.",
+    ...(params.bonus ? [`Votre bonus, ${params.bonus.count} autres ${params.bonus.label} en PDF : ${params.bonus.url}`] : []),
     ...(params.upsell ? [upsellText(params.upsell)] : []),
     `Des modifications à faire ? Écrivez à nos architectes sur WhatsApp : ${whatsapp}`,
     etape2

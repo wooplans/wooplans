@@ -6,7 +6,7 @@ import { INTENT_COOKIE } from "@/lib/session";
 import { UPSELL, UPSELL_CTA_ID, upsellDeadline } from "@/lib/upsell";
 import { offreById } from "@/lib/offres";
 import { customPlanOffer } from "@/lib/custom-plans";
-import { etape2Offer } from "@/lib/etapes";
+import { etape1Bonus, etape2Offer } from "@/lib/etapes";
 import { paymentStatusEvent, processWajubPayment, retrieveWajubPayment, wajubConfigured } from "@/lib/wajub";
 
 /**
@@ -83,7 +83,14 @@ export async function GET(request: NextRequest) {
       offre: offre ? { id: offre.id, price: offre.price } : null,
       etape2,
       download: plan && !offre && intent.status === "paid" ? `/api/plan-devis/${intent.id}` : null,
+      // Bonus de l'étape 1 (catalogue PDF de la catégorie), dès que son fichier est en ligne.
+      bonus: bonusFor(plan, etape2, intent),
     },
     { headers: { "Cache-Control": "no-store" } },
   );
+}
+
+function bonusFor(plan: { category: string } | null | undefined, etape2: unknown, intent: { id: string; status: string }) {
+  const bonus = plan && etape2 && intent.status === "paid" ? etape1Bonus(plan.category) : null;
+  return bonus?.pdfKey ? { url: `/api/plan-devis/${intent.id}/bonus`, label: bonus.label, count: bonus.others } : null;
 }

@@ -25,3 +25,28 @@ export function etape2Offer(category: string, fullPrice: number | null | undefin
 export function etape1ProductId(): string {
   return etapes.chariowProductId;
 }
+
+/** Prix barré affiché à côté du prix de l'étape 1 (offre du jour). */
+export function etape1AnchorPrice(): number {
+  return etapes.etape1Barre;
+}
+
+/** Réduction de l'offre du jour, en % arrondi (« -50 % »). */
+export function etape1Discount(): number {
+  return Math.round((1 - etapes.etape1 / etapes.etape1Barre) * 100);
+}
+
+/** Délai de la garantie « satisfait ou remboursé », en jours. */
+export function guaranteeDays(): number {
+  return etapes.garantieJours;
+}
+
+/**
+ * Bonus offert avec le plan et devis : le catalogue PDF de la catégorie du modèle.
+ * others = nombre d'autres modèles du PDF ; pdfKey = clé R2 du PDF (vide tant qu'il n'est pas envoyé).
+ */
+export function etape1Bonus(category: string): { label: string; others: number; pdfKey: string } | null {
+  const b = (etapes.bonus as Record<string, { total: number; pdf: string } | undefined>)[category];
+  if (!b || b.total < 2) return null;
+  return { label: category === "duplex" ? "duplex" : "villas", others: b.total - 1, pdfKey: b.pdf };
+}
