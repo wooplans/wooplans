@@ -128,8 +128,11 @@ export function formatNationalPhone(raw: string, code: string): string {
   const prefix = dial.slice(1);
   let digits = raw.replace(/\D/g, "");
   const trimmed = raw.trim();
+  const international = trimmed.startsWith("+") || trimmed.startsWith("00");
   if (trimmed.startsWith("+") && digits.startsWith(prefix)) digits = digits.slice(prefix.length);
   else if (trimmed.startsWith("00") && digits.startsWith(`00${prefix}`)) digits = digits.slice(prefix.length + 2);
+  // Indicatif en cours de saisie (« +2 », « +22 », « 0022 ») : laissé tel quel, le pays sera reconnu au chiffre suivant.
+  else if (international && digits.replace(/^00/, "").length <= 3) return trimmed;
   const groups = example.split(/\s+/).map((g) => g.length);
   const out: string[] = [];
   let i = 0;
