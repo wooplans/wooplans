@@ -5,6 +5,7 @@ import { WhatsAppGroupLinks } from "@/components/admin/WhatsAppGroupLinks";
 import { PageTitle } from "@/components/admin/ui";
 import { whatsappGroupLink } from "@/lib/attribution";
 import { siteUrl } from "@/lib/env";
+import { requireAdmin } from "@/lib/auth";
 
 const EXAMPLES = [
   ["Facebook, publication gratuite", "?utm_source=facebook&utm_medium=social&utm_campaign=…", "social"],
@@ -14,6 +15,9 @@ const EXAMPLES = [
 ];
 
 export default async function LinksPage() {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const plans = await getDb().query.plans.findMany({
     where: eq(schema.plans.status, "published"),
     columns: { slug: true, code: true, name: true },

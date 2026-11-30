@@ -4,8 +4,12 @@ import { getDb, schema } from "@/db";
 import { Badge, fmtDate, PageTitle } from "@/components/admin/ui";
 import { CHANNEL_LABELS, STAGES } from "@/lib/crm";
 import { formatFcfa } from "@/lib/plans";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function CrmPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { vue } = await searchParams;
   const db = getDb();
   const [leads, payments] = await Promise.all([

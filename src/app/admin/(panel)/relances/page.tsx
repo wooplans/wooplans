@@ -18,6 +18,7 @@ import { siteUrl } from "@/lib/env";
 import { VIDEOS } from "@/lib/videos";
 import { catalogueReservedPrice } from "@/lib/site";
 import { formatFcfa } from "@/lib/plans";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -252,6 +253,9 @@ function PremiumCard({ item, now }: { item: PremiumItem; now: Date }) {
  * où son message est dû. Un clic ouvre WhatsApp avec le message écrit et passe la personne à l'étape suivante.
  */
 export default async function RelancesPage({ searchParams }: { searchParams: Promise<{ rouvrir?: string; annonce?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const now = new Date();
   const sp = await searchParams;
   const reopenedId = sp.rouvrir || null;

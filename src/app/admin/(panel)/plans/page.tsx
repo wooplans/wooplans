@@ -3,6 +3,7 @@ import { asc, desc } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { Badge, fmtDate, PageTitle, Table } from "@/components/admin/ui";
 import { CATEGORY_LABELS, formatFcfa } from "@/lib/plans";
+import { requireAdmin } from "@/lib/auth";
 
 const STATUS = { published: ["Publié", "good"], draft: ["Brouillon", "warn"], archived: ["Archivé", "neutral"] } as const;
 
@@ -59,6 +60,9 @@ function sortPlans(plans: Plan[], tri: keyof typeof SORTS) {
 }
 
 export default async function AdminPlansPage({ searchParams }: { searchParams: Promise<Filters> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const f = await searchParams;
   const plans = await getDb().query.plans.findMany({ orderBy: [asc(schema.plans.status), desc(schema.plans.updatedAt)] });
   const published = plans.filter((p) => p.status === "published").length;

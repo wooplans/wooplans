@@ -7,6 +7,7 @@ import { GROUP_LABEL, ago, cameroonDay, suggestedMessageId, type RelanceGroup } 
 import { adModelCode, chantierMessages } from "@/lib/chantier-rules";
 import { whatsappLink } from "@/lib/site";
 import { depositReceived, markLost, postpone } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,9 @@ function landText(land: string | null, details: string | null, relief: string | 
  * par priorité. Un clic ouvre WhatsApp avec le message proposé par l'IA (ou sans message, pour un audio).
  */
 export default async function ChantierRelancesPage() {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const now = new Date();
   const { cards, lastTexts } = await chantierRelances(now);
   const todo = cards.filter((c) => !c.clicked);

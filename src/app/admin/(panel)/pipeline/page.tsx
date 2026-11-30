@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import campaigns from "@/config/wa-campaigns.json";
 import { campaignAudience, type WaCampaign } from "@/lib/pipeline";
 import { moveProspect, sendCampaign } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,9 @@ const STAGE_STYLE: Record<PipelineStage, string> = {
  * déplacement à la main, et liste des numéros d'une étape pour une campagne WhatsApp.
  */
 export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ numeros?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const { numeros } = await searchParams;
   const rows = await getDb().query.prospects.findMany({
     where: isNotNull(schema.prospects.pipelineStage),

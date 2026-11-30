@@ -10,6 +10,7 @@ import { formatFcfa } from "@/lib/plans";
 import { UPSELL } from "@/lib/upsell";
 import { UPSELL_CAMPAIGN_BATCH, upsellCampaignRecipients } from "@/lib/upsell-campaign";
 import { sendUpsellCampaign } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 const STATUS = {
   started: { label: "En cours / sans suite", tone: "neutral" },
@@ -25,6 +26,9 @@ export default async function PlanDevisDashboard({
 }: {
   searchParams: Promise<{ jours?: string; jour?: string; offre?: string; envoyes?: string; echecs?: string; restants?: string }>;
 }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const params = await searchParams;
   const range = parseRange(params);
   const [k, series, campaign] = await Promise.all([getPlanDevisStats(range), getPlanDevisSeries(range), upsellCampaignRecipients()]);

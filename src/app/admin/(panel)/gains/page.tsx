@@ -3,6 +3,7 @@ import { PageTitle } from "@/components/admin/ui";
 import { formatFcfa } from "@/lib/plans";
 import { COSTS, profitFor, type Period } from "@/lib/profit";
 import { removeExpense, saveExpense } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,9 @@ function Line({ label, value, strong = false, minus = false }: { label: string; 
  * − dépenses saisies (crédits ElevenLabs, Poyo…). 1 USD = 750 FCFA. La pub est relevée chaque dimanche à 00:00.
  */
 export default async function GainsPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
+  // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
+  await requireAdmin();
   const requested = (await searchParams).p;
   const period = (PERIODS.find((x) => x.id === requested)?.id ?? "7j") as Period;
   const r = await profitFor(period);
