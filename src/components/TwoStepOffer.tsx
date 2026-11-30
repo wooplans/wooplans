@@ -2,7 +2,8 @@ import type { FaqItem } from "@/components/Faq";
 import { PaymentMethods } from "@/components/ProjectOffer";
 import { CUSTOM_PLAN_DELIVERY, type CustomPlanOffer } from "@/lib/custom-plans";
 import { PlanDevisButton } from "@/components/PlanDevisButton";
-import { etape1Price, etape1ProductId, etape2Offer } from "@/lib/etapes";
+import { DailyOfferCountdown, DailyOfferDate } from "@/components/DailyOffer";
+import { etape1AnchorPrice, etape1Bonus, etape1Discount, etape1Price, etape1ProductId, etape2Offer, guaranteeDays } from "@/lib/etapes";
 import { formatFcfa } from "@/lib/plans";
 import { whatsappLink } from "@/lib/site";
 
@@ -40,40 +41,114 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
   );
 }
 
-/** Carte d'achat du haut de la fiche : ce qu'on reçoit en une ligne, le prix, le bouton (l'étape 2 est expliquée plus bas). */
-export function TwoStepOffer({ plan }: { plan: Plan }) {
+/** Rassurance sous chaque bouton d'achat : garantie et livraison immédiate. */
+export function OfferReassurance({ className = "", dark = false }: { className?: string; dark?: boolean }) {
   return (
-    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border border-outline bg-surface p-4 shadow-sm sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-extrabold leading-tight tracking-tight">Plan et devis de cette maison</h2>
-          <p className="mt-0.5 text-sm text-foreground/70">Plan coté et coût de construction poste par poste, en PDF.</p>
-        </div>
-        <span className="shrink-0 rounded-full bg-highlight/25 px-2.5 py-1 text-[11px] font-bold text-primary">Étape 1</span>
-      </div>
-      <p className="mt-3 font-heading text-[30px] font-extrabold leading-none tabular-nums">
+    <p className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] font-semibold ${dark ? "text-white/85" : "text-foreground/75"} ${className}`}>
+      <span>✅ Satisfait ou remboursé</span>
+      <span>⚡ PDF tout de suite</span>
+    </p>
+  );
+}
+
+/** Prix de l'offre du jour : « 19 000 FCFA » et « au lieu de 38 000 FCFA » barré. */
+function OfferPrice({ dark = false }: { dark?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+      <p className="font-heading text-[32px] font-extrabold leading-none tabular-nums">
         {amount(etape1Price())} <span className="text-base font-bold">FCFA</span>
       </p>
-      {/* Repère de la barre fixe du bas. */}
-      <div id="offre-bouton" className="mt-3">
-        <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
-      </div>
-      <PaymentMethods className="mt-2.5 justify-center" />
+      <p className={`text-[15px] ${dark ? "text-white/60" : "text-foreground/55"}`}>
+        au lieu de <span className="line-through tabular-nums">{amount(etape1AnchorPrice())} FCFA</span>
+      </p>
     </div>
   );
 }
 
+/**
+ * Carte d'achat du haut de la fiche (structure de l'ancienne page shop.wooplans.com, qui vendait bien) :
+ * le prix du jour barré, la date de validité, le bouton, la garantie.
+ */
+export function TwoStepOffer({ plan }: { plan: Plan }) {
+  return (
+    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-primary/25 bg-surface p-4 shadow-sm sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-bold text-primary">Plan coté + devis détaillé, en PDF</p>
+        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-extrabold text-white">-{etape1Discount()} %</span>
+      </div>
+      <div className="mt-2.5">
+        <OfferPrice />
+      </div>
+      <DailyOfferDate className="mt-1 text-[13px] font-semibold text-secondary" />
+      {/* Repère de la barre fixe du bas. */}
+      <div id="offre-bouton" className="mt-3">
+        <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
+      </div>
+      <OfferReassurance className="mt-2.5" />
+      <PaymentMethods className="mt-2 justify-center" />
+    </div>
+  );
+}
+
+/**
+ * Bloc « Ce que vous recevez tout de suite » (bloc sombre de l'ancienne page) : le contenu, le bonus PDF,
+ * le compte à rebours du jour et le bouton.
+ */
+export function TwoStepValue({ plan }: { plan: Plan }) {
+  const bonus = etape1Bonus(plan.category);
+  const items = [
+    "Le plan de distribution avec toutes les dimensions",
+    "Le devis détaillé, de la fondation aux finitions",
+    "La taille de terrain qu'il vous faut",
+    "Un échange avec un architecte sur WhatsApp",
+  ];
+  return (
+    <section className="mt-10 overflow-hidden rounded-2xl bg-foreground text-white">
+      <div className="p-5 sm:p-6">
+        <p className="text-center text-xs font-bold uppercase tracking-wide text-highlight">🔥 Offre du jour : -{etape1Discount()} %</p>
+        <h2 className="mt-1 text-center text-xl font-extrabold leading-tight tracking-tight">Ce que vous recevez tout de suite</h2>
+        <ul className="mt-4 space-y-2.5">
+          {items.map((item) => (
+            <li key={item} className="flex gap-2.5 text-[15px] leading-snug">
+              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-highlight text-xs font-black text-foreground" aria-hidden>
+                ✓
+              </span>
+              {item}
+            </li>
+          ))}
+        </ul>
+        {bonus ? (
+          <div className="mt-5 rounded-xl border-2 border-dashed border-highlight/70 p-4">
+            <span className="rounded-md bg-highlight px-2 py-0.5 text-xs font-extrabold text-foreground">🎁 Bonus offert</span>
+            <p className="mt-2 text-[15px] font-bold leading-snug">
+              + {bonus.others} autres {bonus.label} en PDF, gratuitement
+            </p>
+            <p className="mt-1 text-sm text-white/75">
+              Notre catalogue des {bonus.label}, pour comparer avec d&apos;autres modèles avant de choisir votre maison.
+            </p>
+          </div>
+        ) : null}
+        <div className="mt-5 text-center">
+          <OfferPrice dark />
+          <DailyOfferCountdown className="mt-2 text-sm text-white/80" />
+          <Etape1Button plan={plan} ctaId="plan_etape1_offre" label="Profiter de l'offre maintenant" className="btn-cta mt-3 w-full px-4 py-3.5 text-base" />
+          <OfferReassurance dark className="mt-3" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** Comment ça marche, en 3 temps : de l'achat aux plans complets. */
-export function TwoStepTimeline({ plan, offer }: { plan: Plan; offer: CustomPlanOffer }) {
-  const step2 = etape2Offer(plan.category, offer.price);
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function TwoStepTimeline(_props: { plan: Plan; offer: CustomPlanOffer }) {
   const steps = [
     { title: "Vous téléchargez le plan et devis", text: `${formatFcfa(etape1Price())}, payé par Mobile Money. Le PDF arrive sur votre téléphone.` },
     { title: "Vous l'étudiez en famille", text: "Vous comparez le coût à votre budget et la maison à votre terrain. Vous notez ce que vous voulez changer." },
     {
       title: "Vous passez aux plans complets, si vous le souhaitez",
-      text: step2
-        ? `Nous adaptons la maison à votre terrain : fondation, façades, coupes, toiture. ${formatFcfa(step2.price)}, livrés en ${CUSTOM_PLAN_DELIVERY}.`
-        : `Nous adaptons la maison à votre terrain : fondation, façades, coupes, toiture. Livrés en ${CUSTOM_PLAN_DELIVERY}.`,
+      // Prix de l'étape 2 dans la FAQ seulement (décision de Tao du 30 nov. 2026 : un frein en haut de page).
+      text: `Nous adaptons la maison à votre terrain : fondation, façades, coupes, toiture. Livrés en ${CUSTOM_PLAN_DELIVERY}, à un prix réservé aux acheteurs du plan et devis.`,
     },
   ];
   return (
@@ -105,8 +180,21 @@ export function TwoStepTimeline({ plan, offer }: { plan: Plan; offer: CustomPlan
 /** FAQ de la fiche en 2 étapes : les questions d'un visiteur qui ne connaît pas WOOPLANS. */
 export function twoStepFaq({ plan, offer }: { plan: Plan; offer: CustomPlanOffer }): FaqItem[] {
   const step2 = etape2Offer(plan.category, offer.price);
+  const bonus = etape1Bonus(plan.category);
   const deliverables = offer.deliverables.map((d) => d.charAt(0).toLowerCase() + d.slice(1)).join(", ");
   return [
+    {
+      question: "Et si le plan et devis ne me convient pas ?",
+      answer: `Vous êtes remboursé. Écrivez-nous sur WhatsApp dans les ${guaranteeDays()} jours qui suivent votre achat : nous vous remboursons, sans discussion.`,
+    },
+    ...(bonus
+      ? [
+          {
+            question: "Comment je reçois le bonus ?",
+            answer: `Le catalogue des ${bonus.label} en PDF (${bonus.others} autres modèles) vous est envoyé avec votre plan et devis. C'est un cadeau : il est inclus dans le prix.`,
+          },
+        ]
+      : []),
     {
       question: "Comment je reçois le plan et devis ?",
       answer: "En PDF sur votre téléphone, dès que votre paiement Mobile Money est validé. Nous vous l'envoyons aussi sur WhatsApp.",

@@ -15,8 +15,9 @@ import { PlanDescription } from "@/components/PlanDescription";
 import { GiftPlanButton } from "@/components/GiftPlanButton";
 import { PlanDevisButton } from "@/components/PlanDevisButton";
 import { PlanDevisTeaser } from "@/components/PlanDevisTeaser";
-import { Etape1Button, TwoStepOffer, TwoStepTimeline, twoStepFaq } from "@/components/TwoStepOffer";
-import { etape1Price } from "@/lib/etapes";
+import { Etape1Button, OfferReassurance, TwoStepOffer, TwoStepTimeline, TwoStepValue, twoStepFaq } from "@/components/TwoStepOffer";
+import { DailyOfferBanner } from "@/components/DailyOffer";
+import { etape1AnchorPrice, etape1Discount, etape1Price } from "@/lib/etapes";
 import { FOCUS_STORAGE_KEY } from "@/lib/focus-mode";
 import { LocalAnchor, LocalPriceText } from "@/components/LocalPrice";
 import { ProjectOffer, projectFaq, projectStartLink } from "@/components/ProjectOffer";
@@ -129,28 +130,42 @@ export default async function PlanPage({ params, searchParams }: Props) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
         {/* Mode « sans distraction » (menu sans Espace Premium ni Catalogue Premium), comme pour les pubs plan_devis. */}
         <script dangerouslySetInnerHTML={{ __html: `try{sessionStorage.setItem(${JSON.stringify(FOCUS_STORAGE_KEY)},"1");document.documentElement.setAttribute("data-focus","1")}catch(e){}` }} />
+        {/* Offre du jour (structure de l'ancienne page shop.wooplans.com, décision de Tao du 30 nov. 2026). */}
+        <DailyOfferBanner discount={etape1Discount()} />
         <div className="container-page pb-10 pt-3 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr] lg:gap-10">
-            <MasonryGallery images={images} alt={planImageAlt(plan)} slug={plan.slug} />
+            <div className="relative">
+              <MasonryGallery images={images} alt={planImageAlt(plan)} slug={plan.slug} />
+              <span className="pointer-events-none absolute right-0 top-3 rounded-l-full bg-secondary px-3 py-1 text-sm font-extrabold text-white shadow sm:right-3 sm:rounded-full">
+                -{etape1Discount()} %
+              </span>
+            </div>
             <div>
-              <p className="eyebrow">Réf. {plan.code}</p>
-              <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight md:text-4xl">
-                {CATEGORY_LABELS[plan.category]} {plan.bedrooms} chambres · {plan.surfaceTotal} m²
+              <h1 className="text-[25px] font-extrabold leading-tight tracking-tight md:text-4xl">
+                Obtenez le plan et devis de la {CATEGORY_LABELS[plan.category].toLowerCase()} {plan.code}
               </h1>
-              <p className="mt-1.5 text-sm text-foreground/70">
-                {[
-                  levelsLabel(plan.levels),
-                  plan.bathrooms ? `${plan.bathrooms} salles de bain` : null,
-                  plan.landWidth && plan.landDepth ? `Terrain ${String(plan.landWidth).replace(".", ",")} × ${String(plan.landDepth).replace(".", ",")} m` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+              <p className="mt-1.5 text-[15px] text-foreground/75">
+                Téléchargez-le maintenant et commencez à préparer la construction de votre maison.
               </p>
-              {budget ? (
-                <p className="mt-2 text-[15px] leading-snug">
-                  Coût de construction estimé : <strong className="whitespace-nowrap text-primary">{budget}</strong>
-                </p>
-              ) : null}
+              <dl className="mt-3 grid grid-cols-2 gap-2">
+                {[
+                  { label: "Surface", value: `${plan.surfaceTotal} m²` },
+                  { label: "Chambres", value: `${plan.bedrooms}${plan.bathrooms ? ` · ${plan.bathrooms} sdb` : ""}` },
+                  {
+                    label: "Terrain",
+                    value:
+                      plan.landWidth && plan.landDepth
+                        ? `${String(plan.landWidth).replace(".", ",")} × ${String(plan.landDepth).replace(".", ",")} m`
+                        : levelsLabel(plan.levels),
+                  },
+                  { label: "Coût estimé", value: budget ?? levelsLabel(plan.levels) },
+                ].map((f) => (
+                  <div key={f.label} className="rounded-xl bg-highlight/20 px-3 py-2">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-foreground/60">{f.label}</dt>
+                    <dd className="font-heading text-[15px] font-extrabold leading-tight">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
               <TwoStepOffer plan={plan} />
             </div>
           </div>
@@ -161,11 +176,17 @@ export default async function PlanPage({ params, searchParams }: Props) {
             <Testimonials variant="row" source="plan_etapes" items={TESTIMONIALS_PLAN_DEVIS} />
           </section>
 
+          <TwoStepValue plan={plan} />
+
           <TwoStepTimeline plan={plan} offer={etapes} />
 
           <section className="mt-10 max-w-3xl">
             <h2 className="mb-3 text-xl font-bold tracking-tight">La maison en détail</h2>
             <PlanSpecs plan={plan} />
+            <div className="mt-5">
+              <Etape1Button plan={plan} ctaId="plan_etape1_details" className="btn-cta w-full py-3.5 text-base" />
+              <OfferReassurance className="mt-2.5" />
+            </div>
           </section>
 
           {faq ? (
@@ -188,9 +209,12 @@ export default async function PlanPage({ params, searchParams }: Props) {
           </section>
 
           <div className="mt-10 rounded-2xl bg-primary p-5 text-center text-white">
-            <p className="font-heading text-lg font-extrabold">Commencez par le plan et devis</p>
-            <p className="mt-1 text-sm text-white/80">{formatFcfa(etape1Price())} · PDF sur votre téléphone</p>
+            <p className="font-heading text-lg font-extrabold">Je démarre mon projet maintenant</p>
+            <p className="mt-1 text-sm text-white/85">
+              {formatFcfa(etape1Price())} au lieu de <span className="line-through">{formatFcfa(etape1AnchorPrice())}</span> · aujourd&apos;hui seulement
+            </p>
             <Etape1Button plan={plan} ctaId="plan_etape1_bas" className="btn-cta mt-4 w-full py-3.5 text-base" />
+            <OfferReassurance dark className="mt-3" />
           </div>
 
           {similar.length > 0 ? (
@@ -206,7 +230,9 @@ export default async function PlanPage({ params, searchParams }: Props) {
           <div className="flex items-center gap-3">
             <p className="shrink-0 leading-tight">
               <span className="block font-heading text-lg font-extrabold tabular-nums">{formatFcfa(etape1Price())}</span>
-              <span className="block text-[11px] text-muted">Plan et devis</span>
+              <span className="block text-[11px] text-muted">
+                au lieu de <span className="line-through">{formatFcfa(etape1AnchorPrice())}</span>
+              </span>
             </p>
             <Etape1Button plan={plan} ctaId="plan_etape1_sticky" label="Télécharger" className="btn-cta w-full py-3 text-base" />
           </div>

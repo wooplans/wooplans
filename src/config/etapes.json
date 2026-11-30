@@ -1,6 +1,21 @@
 {
   "_note": "Fiche modèle en 2 étapes (décisions de Tao des 28 et 29 nov. 2026, en ligne sur toutes les villas et duplex ; ancienne fiche : ?apercu=ancienne) : étape 1 = plan et devis du modèle à 19 000 (produit Chariow prd_fzuj8cse), étape 2 = plans complets au prix réservé aux acheteurs de l'étape 1 (villa 180 000, duplex 280 000 ; prix normal dans src/lib/custom-plans.ts).",
   "etape1": 19000,
+  "_noteOffre": "Offre du jour (décision de Tao du 30 nov. 2026, sur le modèle de l'ancienne page shop.wooplans.com) : prix barré et bandeau « -50 % · offre valable ce <jour> », renouvelé chaque jour à minuit (heure du visiteur).",
+  "etape1Barre": 38000,
+  "_noteBonus": "Bonus offert avec le plan et devis : le catalogue PDF de la catégorie (villas ou duplex). total = nombre de modèles dans ce PDF (la fiche annonce total - 1 « autres » modèles). pdf = clé R2 (bucket MEDIA) du PDF ; vide tant que Tao ne l'a pas envoyé (le lien de téléchargement n'apparaît alors pas, à envoyer à la main).",
+  "bonus": {
+    "villa": {
+      "total": 58,
+      "pdf": ""
+    },
+    "duplex": {
+      "total": 42,
+      "pdf": ""
+    }
+  },
+  "_noteGarantie": "Garantie satisfait ou remboursé (engagement de Tao du 30 nov. 2026) : délai en jours après l'achat.",
+  "garantieJours": 7,
   "etape2": {
     "villa": 180000,
     "duplex": 280000
