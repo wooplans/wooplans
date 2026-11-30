@@ -16,6 +16,13 @@ test("numéro mis en forme comme l'exemple du pays, pendant la saisie", () => {
   assert.equal(formatNationalPhone("+237 671234567", "CM"), "6 71 23 45 67");
   assert.equal(formatNationalPhone("00225 0701234567", "CI"), "07 01 23 45 67");
   assert.equal(formatNationalPhone("", "CM"), "");
+  // Indicatif tapé chiffre par chiffre : le « + » reste jusqu'à ce que le pays soit reconnu.
+  assert.equal(formatNationalPhone("+", "CM"), "+");
+  assert.equal(formatNationalPhone("+2", "CM"), "+2");
+  assert.equal(formatNationalPhone("+22", "CM"), "+22");
+  assert.equal(countryFromInternational("+225", "CM"), "CI");
+  assert.equal(formatNationalPhone("+225", "CI"), "");
+  assert.equal(formatNationalPhone("+2250", "CI"), "0");
 });
 
 test("longueur attendue et pays déduit de l'indicatif tapé", () => {
