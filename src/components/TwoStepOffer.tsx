@@ -30,14 +30,18 @@ export function etape1Link(plan: Plan) {
  * Bouton d'achat de l'étape 1 : formulaire court puis paiement Chariow (produit de src/config/etapes.json) ;
  * WhatsApp si aucun produit n'est renseigné.
  */
-export function Etape1Button({ plan, ctaId, className, label = "Télécharger le plan et devis" }: { plan: Plan; ctaId: string; className: string; label?: string }) {
-  if (etape1ProductId()) {
-    return <PlanDevisButton plan={plan} label={label} ctaId={ctaId} className={className} etape1Price={etape1Price()} />;
-  }
+export function Etape1Button({ plan, ctaId, className, label = "Télécharger le plan et devis", wrapperClassName = "w-full" }: { plan: Plan; ctaId: string; className: string; label?: string; wrapperClassName?: string }) {
+  // Pulsation + reflet qui balaie le bouton (demande de Tao du 30 nov. 2026 : des boutons qui appellent le clic).
   return (
-    <a href={etape1Link(plan)} target="_blank" rel="noopener" data-cta={ctaId} data-plan={plan.slug} className={className}>
-      {label}
-    </a>
+    <div className={`cta-pulse cta-flash rounded-full ${wrapperClassName}`}>
+      {etape1ProductId() ? (
+        <PlanDevisButton plan={plan} label={label} ctaId={ctaId} className={className} etape1Price={etape1Price()} />
+      ) : (
+        <a href={etape1Link(plan)} target="_blank" rel="noopener" data-cta={ctaId} data-plan={plan.slug} className={className}>
+          {label}
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -54,7 +58,7 @@ export function OfferReassurance({ className = "", dark = false }: { className?:
 /** Prix de l'offre du jour : « 19 000 FCFA » et « au lieu de 38 000 FCFA » barré. */
 function OfferPrice({ dark = false }: { dark?: boolean }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+    <div className="flex flex-wrap items-baseline justify-center gap-x-2.5 gap-y-0.5 text-center">
       <p className="font-heading text-[32px] font-extrabold leading-none tabular-nums">
         {amount(etape1Price())} <span className="text-base font-bold">FCFA</span>
       </p>
@@ -71,15 +75,16 @@ function OfferPrice({ dark = false }: { dark?: boolean }) {
  */
 export function TwoStepOffer({ plan }: { plan: Plan }) {
   return (
-    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-primary/25 bg-surface p-4 shadow-sm sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-bold text-primary">Plan coté + devis détaillé, en PDF</p>
-        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-extrabold text-white">-{etape1Discount()} %</span>
-      </div>
+    <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-primary/25 bg-surface p-4 text-center shadow-sm sm:p-5">
+      <p className="flex items-center justify-center gap-2 text-sm font-bold text-primary">
+        Plan coté + devis détaillé, en PDF
+        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-extrabold text-white">-{etape1Discount()} %</span>
+      </p>
       <div className="mt-2.5">
         <OfferPrice />
       </div>
-      <DailyOfferDate className="mt-1 text-[13px] font-semibold text-secondary" />
+      <DailyOfferDate className="mt-1 text-[13px] font-semibold text-foreground/70" />
+      <DailyOfferCountdown className="mt-3" />
       {/* Repère de la barre fixe du bas. */}
       <div id="offre-bouton" className="mt-3">
         <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
@@ -130,7 +135,9 @@ export function TwoStepValue({ plan }: { plan: Plan }) {
         ) : null}
         <div className="mt-5 text-center">
           <OfferPrice dark />
-          <DailyOfferCountdown className="mt-2 text-sm text-white/80" />
+          <div className="mt-3 rounded-xl bg-white px-3 py-3 text-foreground">
+            <DailyOfferCountdown />
+          </div>
           <Etape1Button plan={plan} ctaId="plan_etape1_offre" label="Profiter de l'offre maintenant" className="btn-cta mt-3 w-full px-4 py-3.5 text-base" />
           <OfferReassurance dark className="mt-3" />
         </div>
