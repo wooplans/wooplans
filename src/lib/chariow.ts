@@ -440,6 +440,25 @@ async function processPlanSale(
         .set({ status, saleId: sale.id, updatedAt: new Date() })
         .where(eq(schema.checkoutIntents.id, intent.id));
     }
+    // Fiche en 2 étapes (décision de Tao, 30 nov. 2026) : paiement abandonné ou échoué de l'étape 1 → relance automatique
+    // par email (séquence « etape1 » : 1 h, 24 h, 72 h), arrêtée dès que la personne paie.
+    if (email && status !== "completed" && nextStatus !== "completed" && intent?.ctaId === "plan_etape1") {
+      await recordProspectEvent({
+        email,
+        name,
+        phone,
+        country,
+        event: status,
+        occurredAt: values.occurredAt,
+        saleId: sale.id,
+        amount,
+        source: "webhook",
+        utmSource: values.utmSource,
+        utmCampaign: values.utmCampaign,
+        startSequence: true,
+        kind: "etape1",
+      }).catch((error) => console.error("CRM prospects : relance de l'étape 1 impossible", error));
+    }
     return "recorded";
   }
 

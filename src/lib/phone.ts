@@ -88,3 +88,55 @@ export function internationalPhone(national: string, countryCode: string): strin
   if (!dial || digits.length < 6) return null;
   return `${dial}${digits}`;
 }
+
+/** Drapeau (emoji) d'un code pays ISO à 2 lettres : « CM » → 🇨🇲. */
+export function flagEmoji(code: string): string {
+  const upper = code.toUpperCase();
+  if (!/^[A-Z]{2}$/.test(upper)) return "";
+  return String.fromCodePoint(...[...upper].map((c) => 127397 + c.charCodeAt(0)));
+}
+
+/** Nombre de chiffres du numéro national d'exemple du pays (repère pour un numéro incomplet). */
+export function nationalLength(code: string): number {
+  const example = PHONE_COUNTRIES.find(([c]) => c === code.toUpperCase())?.[3] ?? "";
+  return example.replace(/\D/g, "").length;
+}
+
+/**
+ * Pays déduit d'un numéro saisi avec son indicatif (« +225 07… », « 00225… »), quand il diffère du pays choisi.
+ * Indicatif partagé (+1) : le pays choisi est gardé s'il correspond déjà.
+ */
+export function countryFromInternational(raw: string, current: string): PhoneCountryCode | null {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("+") && !trimmed.startsWith("00")) return null;
+  const digits = trimmed.replace(/\D/g, "").replace(/^00/, "");
+  const matches = PHONE_COUNTRIES.filter(([, , dial]) => digits.startsWith(dial.slice(1))).sort((a, b) => b[2].length - a[2].length);
+  if (matches.length === 0) return null;
+  const longest = matches.filter(([, , dial]) => dial.length === matches[0][2].length);
+  if (longest.some(([c]) => c === current.toUpperCase())) return null;
+  return longest[0][0];
+}
+
+/**
+ * Numéro national mis en forme pendant la saisie, par groupes comme l'exemple du pays (« 671234567 » → « 6 71 23 45 67 »).
+ * L'indicatif tapé par erreur est retiré ; les chiffres au-delà de l'exemple restent dans le dernier groupe.
+ */
+export function formatNationalPhone(raw: string, code: string): string {
+  const country = PHONE_COUNTRIES.find(([c]) => c === code.toUpperCase());
+  if (!country) return raw;
+  const [, , dial, example] = country;
+  const prefix = dial.slice(1);
+  let digits = raw.replace(/\D/g, "");
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("+") && digits.startsWith(prefix)) digits = digits.slice(prefix.length);
+  else if (trimmed.startsWith("00") && digits.startsWith(`00${prefix}`)) digits = digits.slice(prefix.length + 2);
+  const groups = example.split(/\s+/).map((g) => g.length);
+  const out: string[] = [];
+  let i = 0;
+  for (let g = 0; g < groups.length && i < digits.length; g++) {
+    const size = g === groups.length - 1 ? digits.length - i : groups[g];
+    out.push(digits.slice(i, i + size));
+    i += size;
+  }
+  return out.join(" ");
+}

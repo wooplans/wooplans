@@ -8,7 +8,7 @@ import { whatsappUrl } from "@/lib/phone";
 import { formatFcfa } from "@/lib/plans";
 import { automatedEmailAllowance } from "@/lib/email-budget";
 import { getProspectSettings } from "@/lib/prospects";
-import { OFFRE_DELAYS_HOURS, WELCOME_DELAYS_HOURS } from "@/lib/prospect-sequence";
+import { ETAPE1_DELAYS_HOURS, OFFRE_DELAYS_HOURS, WELCOME_DELAYS_HOURS } from "@/lib/prospect-sequence";
 import { offreById } from "@/lib/offres";
 import { siteUrl } from "@/lib/env";
 import { inChunks } from "@/lib/sql-chunks";
@@ -46,8 +46,8 @@ export default async function ProspectsPage({ searchParams }: { searchParams: Pr
   const db = getDb();
   const [settings, allowance] = await Promise.all([getProspectSettings(), automatedEmailAllowance()]);
   // Deux séquences : relance (paiement abandonné ou échoué, délais réglables) et bienvenue (plan et devis offert).
-  const totals = { relance: settings.delaysHours.length, bienvenue: WELCOME_DELAYS_HOURS.length, offre: OFFRE_DELAYS_HOURS.length, guide: GUIDE_DELAYS_HOURS.length, guide_relance: GUIDE_RELANCE_DELAYS_HOURS.length, extrait: EXTRAIT_DELAYS_HOURS.length };
-  const SEQUENCES = { relance: "Relance", bienvenue: "Bienvenue", offre: "Relance offre", guide: "Guide", guide_relance: "Relance guide", extrait: "Extrait" } as const;
+  const totals = { relance: settings.delaysHours.length, bienvenue: WELCOME_DELAYS_HOURS.length, offre: OFFRE_DELAYS_HOURS.length, guide: GUIDE_DELAYS_HOURS.length, guide_relance: GUIDE_RELANCE_DELAYS_HOURS.length, extrait: EXTRAIT_DELAYS_HOURS.length, etape1: ETAPE1_DELAYS_HOURS.length };
+  const SEQUENCES = { relance: "Relance", bienvenue: "Bienvenue", offre: "Relance offre", guide: "Guide", guide_relance: "Relance guide", extrait: "Extrait", etape1: "Relance étape 1" } as const;
 
   const filters: SQL[] = [];
   if (vue === "a_envoyer") {

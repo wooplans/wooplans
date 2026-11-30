@@ -17,6 +17,7 @@ import { UPSELL_CTA_ID, isUpsellCode } from "@/lib/upsell";
 import { PAY_COOKIE, createWajubCheckout, paymentProvider } from "@/lib/wajub";
 import { resolveOffre } from "@/lib/offres";
 import { etape1ProductId } from "@/lib/etapes";
+import { fallbackEmail } from "@/lib/fallback-email";
 
 type Body = { etape?: number; slug?: string; name?: string; email?: string; phone?: string; countryCode?: string; discountCode?: string; provider?: string; offre?: string };
 
@@ -39,12 +40,13 @@ export async function POST(request: NextRequest) {
   }
 
   const name = (body.name || "").trim().replace(/\s+/g, " ").slice(0, 100);
-  const email = normalizeEmail(body.email || "");
   const phone = (body.phone || "").replace(/\D/g, "");
+  // Email facultatif (décision de Tao, 30 nov. 2026) : sans email, adresse de repli propre au numéro (voir fallback-email).
+  const email = normalizeEmail(body.email || "") || fallbackEmail(phone);
   const countryCode = (body.countryCode || "CM").toUpperCase().slice(0, 2);
   const discountCode = (body.discountCode || "").trim().slice(0, 100) || undefined;
   if (name.length < 2 || !EMAIL_RE.test(email) || phone.length < 6) {
-    return NextResponse.json({ error: "Merci de renseigner votre nom, un email valide et votre numéro." }, { status: 400 });
+    return NextResponse.json({ error: "Merci de renseigner votre nom et votre numéro WhatsApp (et un email valide si vous en donnez un)." }, { status: 400 });
   }
   const plan = await getPublicPlan((body.slug || "").slice(0, 120));
   if (!plan || !customPlanOffer(plan.category)) return NextResponse.json({ error: "Modèle introuvable." }, { status: 404 });

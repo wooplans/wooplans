@@ -1,3 +1,4 @@
+import { fallbackEmail } from "@/lib/fallback-email";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb, schema } from "@/db";
 import { createChariowCheckout } from "@/lib/chariow";
@@ -30,9 +31,7 @@ type Body = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Email facultatif (décision de Tao, 26 nov. 2026) : sans email, l'achat est rattaché à la boîte de WOOPLANS
- *  avec une adresse « + » propre à l'acheteur (un compte membre distinct par numéro) ; Tao envoie l'accès sur WhatsApp. */
-const FALLBACK_EMAIL = (phone: string) => `romualdtwk+wa${phone}@gmail.com`;
+const FALLBACK_EMAIL = fallbackEmail;
 
 /** Démarre un achat : enregistre l'intention (attribution) puis renvoie l'URL de paiement (Chariow ou Wajub). */
 export async function POST(request: NextRequest) {

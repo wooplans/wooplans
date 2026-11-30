@@ -11,7 +11,7 @@ import { currentPromoCode, paidBuyer, rememberBuyer, storedBuyer, usePromoCode, 
 import { upsellPrice } from "@/lib/upsell";
 import { relanceDiscount } from "@/lib/offres";
 import { PriceCountdown } from "@/components/PriceCountdown";
-import { PHONE_COUNTRIES, phoneCountryOrDefault, type PhoneCountryCode as CountryCode } from "@/lib/phone";
+import { countryFromInternational, flagEmoji, formatNationalPhone, nationalLength, PHONE_COUNTRIES, phoneCountryOrDefault, type PhoneCountryCode as CountryCode } from "@/lib/phone";
 
 /** Retire l'indicatif s'il a été saisi (+237…, 00237…) : le serveur attend le numéro national. */
 /** Lien ?achat=1 (offre aux clients) : un seul formulaire s'ouvre, même si la fiche a plusieurs boutons. */
@@ -37,7 +37,7 @@ type Props = {
 };
 
 /**
- * Achat du plan et devis d'un modèle : formulaire court (nom, email, numéro) puis paiement Chariow ou Wajub.
+ * Achat du plan et devis d'un modèle : formulaire court (nom, numéro WhatsApp, email facultatif) puis paiement Chariow ou Wajub.
  * Le modèle est enregistré avec l'achat, ce qui permet de livrer le bon document.
  */
 export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, etape1Price }: Props) {
@@ -289,11 +289,12 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
             <input id={`pd-name-${plan.slug}`} name="name" required minLength={2} autoComplete="name" defaultValue={buyer?.name} placeholder="Kouame Diallo" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor={`pd-email-${plan.slug}`}>Email</label>
+            <label className="label" htmlFor={`pd-email-${plan.slug}`}>
+              Email <span className="font-normal text-muted">(facultatif)</span>
+            </label>
             <input
               id={`pd-email-${plan.slug}`}
               name="email"
-              required
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -301,13 +302,15 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
               placeholder="vous@exemple.com"
               className="input"
             />
-            <p className="mt-1 text-xs text-muted">Même si votre email n&apos;est pas actif, vous recevez aussi sur WhatsApp.</p>
+            <p className="mt-1 text-xs text-muted">Sans email, vous recevez votre plan et devis sur WhatsApp.</p>
           </div>
           <div>
             <label className="label" htmlFor={`pd-phone-${plan.slug}`}>WhatsApp</label>
             <div className="flex gap-2">
               {/* Indicatif seul à l'écran, la liste complète des pays s'ouvre au toucher. */}
               <div className="input relative flex w-auto shrink-0 items-center gap-1 pr-3 font-medium focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                {/* Drapeau et indicatif du pays détecté (modifiable) : le visiteur voit tout de suite le format attendu. */}
+                <span aria-hidden className="text-lg leading-none">{flagEmoji(country)}</span>
                 <span>{dial}</span>
                 <span aria-hidden className="text-xs text-muted">▾</span>
                 <select
@@ -322,7 +325,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
                 >
                   {PHONE_COUNTRIES.map(([code, name, prefix]) => (
                     <option key={code} value={code}>
-                      {name} {prefix}
+                      {flagEmoji(code)} {name} {prefix}
                     </option>
                   ))}
                 </select>
@@ -334,11 +337,28 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel-national"
-                defaultValue={buyer?.phone}
+                defaultValue={buyer?.phone ? formatNationalPhone(buyer.phone, country) : undefined}
                 placeholder={example}
-                className="input min-w-0"
+                className="input min-w-0 tabular-nums"
+                onChange={(e) => {
+                  // Indicatif tapé avec le numéro (« +225 07… ») : le pays suit ; puis mise en forme par groupes.
+                  const input = e.currentTarget;
+                  const detected = countryFromInternational(input.value, country);
+                  const target = detected ?? country;
+                  if (detected) {
+                    countryChosen.current = true;
+                    setCountry(detected);
+                  }
+                  input.value = formatNationalPhone(input.value, target);
+                  const digits = input.value.replace(/\D/g, "").length;
+                  const expected = nationalLength(target);
+                  input.setCustomValidity(digits > 0 && expected && digits < expected - 1 ? `Numéro incomplet : ${expected} chiffres attendus, sans l'indicatif.` : "");
+                }}
               />
             </div>
+            <p className="mt-1 text-xs text-muted">
+              Votre numéro Mobile Money / WhatsApp, sans l&apos;indicatif. Ex. : {example}
+            </p>
           </div>
           {/* Champ du code seulement pour qui arrive avec un code (relance ?remise=…, offre client) : un lien « Code promo »
               laissait croire à un meilleur prix ailleurs. */}
