@@ -1,5 +1,7 @@
 "use client";
 
+import { DailyOfferMiniCountdown } from "@/components/DailyOffer";
+import { etape1AnchorPrice, etape1Discount } from "@/lib/etapes";
 import { useEffect, useRef, useState } from "react";
 import projet from "@/config/projet.json";
 import { offrePrice, planDevisPrice, useOffre, useRemise, useVisitorCountry } from "@/components/LocalPrice";
@@ -34,13 +36,15 @@ type Props = {
   fallbackHref?: string;
   /** Fiche en 2 étapes : produit Chariow de l'étape 1 (src/config/etapes.json), prix fixe, sans offre ni code. */
   etape1Price?: number;
+  /** Fiche en 2 étapes : bonus annoncé dans l'en-tête du formulaire (« + 56 autres villas en PDF »). */
+  etape1Bonus?: string;
 };
 
 /**
  * Achat du plan et devis d'un modèle : formulaire court (nom, numéro WhatsApp, email facultatif) puis paiement Chariow ou Wajub.
  * Le modèle est enregistré avec l'achat, ce qui permet de livrer le bon document.
  */
-export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, etape1Price }: Props) {
+export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, etape1Price, etape1Bonus }: Props) {
   const [open, setOpen] = useState(false);
   const [country, setCountry] = useState<CountryCode>("CM");
   const countryChosen = useRef(false);
@@ -55,7 +59,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
   // Pas de réduction sur l'offre spéciale 19k : le code n'est ni affiché ni rempli.
   const remise = offre && relanceDiscount(offre.id) ? remiseCode : null;
   const local = etape1Price
-    ? { amount: etape1Price, currency: "FCFA", anchor: null }
+    ? { amount: etape1Price, currency: "FCFA", anchor: etape1AnchorPrice() }
     : offre
       ? offrePrice(offre, remise)
       : planDevisPrice(countryChosen.current ? country : visitorCountry ?? country);
@@ -188,7 +192,7 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
     submitted.current = true;
     phCapture(FUNNEL_EVENTS.checkoutOpen, { cta_id: ctaId, mode: "redirect", plan: plan.slug, offer: offre ? `catalogue_offert_${offre.id}` : "plan_devis", provider: body.mode === "wajub" ? "wajub" : "chariow" });
     // Pixel Meta : paiement réellement créé ; même event_id que l'API de conversion (un seul évènement compté).
-    pixelTrack("InitiateCheckout", { content_name: `Plan et devis ${plan.code}`, content_ids: [plan.code], content_type: "product", value: offre?.price ?? projet.price, currency: "XAF" }, body.metaEventId);
+    pixelTrack("InitiateCheckout", { content_name: `Plan et devis ${plan.code}`, content_ids: [plan.code], content_type: "product", value: etape1Price ?? offre?.price ?? projet.price, currency: "XAF" }, body.metaEventId);
     rememberBuyer({ name: data.name, email: data.email, phone: data.phone, countryCode: data.countryCode });
     const url = body.url;
     setTimeout(() => {
@@ -272,6 +276,16 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
                 </p>
                 {etape1Price ? null : <PriceCountdown className="mt-1" />}
                 <p className="mt-1 text-sm font-semibold">Téléchargement instantané</p>
+                {/* Rappel de l'offre de la fiche (1er déc. 2026 : des visiteurs refermaient le formulaire en quelques secondes). */}
+                {etape1Price ? (
+                  <div className="mt-2 space-y-0.5 text-[13px] font-semibold">
+                    <p className="text-red-600">
+                      🔥 -{etape1Discount()} % aujourd&apos;hui seulement · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+                    </p>
+                    {etape1Bonus ? <p>🎁 {etape1Bonus}</p> : null}
+                    <p>✅ Satisfait ou remboursé</p>
+                  </div>
+                ) : null}
               </>
             )}
             <button
