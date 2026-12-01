@@ -35,7 +35,7 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
   return (
     <div className={`cta-pulse cta-flash rounded-full ${wrapperClassName}`}>
       {etape1ProductId() ? (
-        <PlanDevisButton plan={plan} label={label} ctaId={ctaId} className={className} etape1Price={etape1Price()} />
+        <PlanDevisButton plan={plan} label={label} ctaId={ctaId} className={className} etape1Price={etape1Price()} etape1Bonus={bonusText(plan)} />
       ) : (
         <a href={etape1Link(plan)} target="_blank" rel="noopener" data-cta={ctaId} data-plan={plan.slug} className={className}>
           {label}
@@ -43,6 +43,11 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
       )}
     </div>
   );
+}
+
+function bonusText(plan: Plan) {
+  const b = etape1Bonus(plan.category);
+  return b ? `+ ${b.others} autres ${b.label} en PDF ${b.label === "duplex" ? "offerts" : "offertes"}` : undefined;
 }
 
 /** Rassurance sous chaque bouton d'achat : garantie et livraison immédiate. */

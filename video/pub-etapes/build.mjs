@@ -8,7 +8,9 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const fonts = path.resolve(here, "../../src/app/fonts");
 // « node build.mjs prix » : variante avec le prix (19 000 FCFA) au-dessus du bouton, sortie dans out-prix/.
 const PRIX = process.argv.includes("prix");
-const OUT = PRIX ? "out-prix" : "out";
+// « node build.mjs leger » : visuel allégé (1er déc. 2026, campagne par pays) : grande photo, badge -50 %, prix barré, gros bouton.
+const LEGER = process.argv.includes("leger");
+const OUT = LEGER ? "out-leger" : PRIX ? "out-prix" : "out";
 const MODELES = [
   ["V3-037", "Villa", 3, 164, "Plain-pied"],
   ["V4-005", "Villa", 4, 201, "Plain-pied"],
@@ -17,6 +19,8 @@ const MODELES = [
   ["V3-017", "Villa", 3, 120, "Plain-pied"],
   ["D4-034", "Duplex", 4, 143, "R+1"],
   ["D5-012", "Duplex", 5, 234, "R+1"],
+  ["V4-036", "Villa", 4, 233, "Plain-pied"],
+  ["V3-014", "Villa", 3, 201, "Plain-pied"],
 ];
 const b64 = (f) => fs.readFileSync(f).toString("base64");
 const logo = `data:image/png;base64,${b64(path.join(here, "wooplans-logo-white.png"))}`;
@@ -47,11 +51,31 @@ li b{color:#E7C36C;margin-right:16px}
 ${PRIX ? `<p class="prix"><small>à partir de</small> <span>19 000</span> FCFA</p>` : ""}<div class="cta">Télécharger son plan et devis</div>
 <p class="note">PDF sur votre téléphone · Mobile Money · wooplans.com</p></div>
 </body></html>`;
+const leger = ([code, type, ch, m2, niv]) => `<!doctype html><html><head><meta charset="utf-8"><style>
+${font(600)}${font(700)}${font(800)}
+*{margin:0;box-sizing:border-box}
+body{width:1080px;height:1350px;background:#0d3b3a;font-family:M,Inter,sans-serif;color:#fff;display:flex;flex-direction:column;overflow:hidden}
+.photo{position:relative;height:800px;background:#000 url(data:image/webp;base64,${b64(path.join(here, "rendus", code + ".webp"))}) left center/cover}
+.logo{position:absolute;left:36px;top:34px;height:48px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.badge{position:absolute;right:36px;top:28px;background:#E53935;color:#fff;border-radius:999px;padding:14px 30px;font-weight:800;font-size:46px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.pill{position:absolute;right:36px;bottom:30px;background:rgba(13,59,58,.92);border-radius:16px;padding:12px 24px;font-weight:700;font-size:34px}
+.bas{flex:1;padding:34px 60px 40px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+h1{font-weight:800;font-size:58px;line-height:1.05;text-align:center;letter-spacing:-1px}
+.prix{display:flex;align-items:baseline;gap:22px}
+.barre{font-weight:700;font-size:40px;color:rgba(255,255,255,.6);text-decoration:line-through}
+.vrai{font-weight:800;font-size:84px;color:#E7C36C;letter-spacing:-2px}.vrai small{font-size:40px;letter-spacing:0}
+.cta{width:100%;background:#F08A2E;color:#1E2933;border-radius:999px;text-align:center;font-weight:800;font-size:54px;padding:32px 20px;box-shadow:0 10px 0 #b8611a}
+</style></head><body>
+<div class="photo"><img class="logo" src="${logo}"><span class="badge">-50 %</span><span class="pill">${type} · ${ch} chambres · ${m2} m²</span></div>
+<div class="bas"><h1>Le plan et le devis<br>${type === "Duplex" ? "de ce duplex" : "de cette villa"}</h1>
+<p class="prix"><span class="barre">38 000</span><span class="vrai">19 000 <small>FCFA</small></span></p>
+<div class="cta">⬇ Télécharger le plan et devis</div></div>
+</body></html>`;
 const browser = await chromium.launch();
 const p = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
 fs.mkdirSync(path.join(here, OUT), { recursive: true });
 for (const m of MODELES) {
-  await p.setContent(page(m), { waitUntil: "load" });
+  await p.setContent(LEGER ? leger(m) : page(m), { waitUntil: "load" });
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: path.join(here, OUT, `${m[0]}.jpg`), type: "jpeg", quality: 90 });
   console.log(m[0]);
