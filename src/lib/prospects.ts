@@ -10,7 +10,7 @@ import { EXTRAIT_MODELS, EXTRAIT_SUITE_PATH, LEAD_CTA_IDS, leadProductIds } from
 import { normalizeEmail } from "@/lib/members";
 import { normalizePhone, phoneCountry, type ChariowPhone } from "@/lib/phone";
 import { automatedEmailAllowance } from "@/lib/email-budget";
-import { formatFcfa } from "@/lib/plans";
+import { formatFcfa, getPublicPlansByCodes } from "@/lib/plans";
 import {
   DEFAULT_PROSPECT_SEQUENCE,
   deliveryStopsSequence,
@@ -32,8 +32,7 @@ import { cataloguePrice, catalogueReservedPrice, whatsappLink } from "@/lib/site
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { endsText } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
-import { etape1Price, etape2Offer } from "@/lib/etapes";
-import { customPlanOffer } from "@/lib/custom-plans";
+import { etape1AnchorPrice, etape1Bonus, etape1Price } from "@/lib/etapes";
 import { isFallbackEmail } from "@/lib/fallback-email";
 
 const SETTINGS_KEY = "prospect_sequence";
@@ -469,7 +468,9 @@ export async function runProspectSequence(now = new Date()) {
         continue;
       }
       const plan = await etape1Info(p.email);
-      const step2 = plan ? etape2Offer(plan.category, customPlanOffer(plan.category)?.price) : null;
+      // Bonus de la fiche (5 plans et devis offerts aujourd'hui) : au cœur des 2 emails (décision de Tao du 2 déc. 2026).
+      const bonus = plan ? etape1Bonus(plan.category, plan.code) : null;
+      const bonusPlans = bonus ? await getPublicPlansByCodes(bonus.codes).catch(() => []) : [];
       const params = new URLSearchParams({ achat: "1", utm_source: "email", utm_medium: "relance", utm_campaign: `etape1_${step + 1}` });
       const mail = etape1RelanceEmail({
         kind: etape1KindForStep(step),
@@ -477,7 +478,20 @@ export async function runProspectSequence(now = new Date()) {
         failed: p.lastEvent === "failed",
         plan: plan ? { code: plan.code, name: plan.name } : null,
         price: etape1Price(),
-        etape2Price: step2?.price ?? null,
+        anchorPrice: etape1AnchorPrice(),
+        bonus: bonus
+          ? {
+              count: bonus.count,
+              label: bonus.label,
+              value: bonus.value,
+              plans: bonusPlans.map((m) => ({
+                code: m.code,
+                bedrooms: m.bedrooms,
+                surface: m.surfaceTotal,
+                image: m.coverImage ? (m.coverImage.startsWith("http") ? m.coverImage : siteUrl(m.coverImage)) : null,
+              })),
+            }
+          : null,
         checkoutUrl: siteUrl(`${plan ? `/catalogue/${plan.slug}` : "/catalogue"}?${params.toString()}`),
         whatsappUrl: whatsappLink(
           p.lastEvent === "failed"
