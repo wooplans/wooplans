@@ -27,8 +27,8 @@ const MODELES = {
   "D4-019": ["Duplex", 4, 338],
 };
 
-// Découpage en temps : 10 vues de 2 temps, 4 vues d'un temps (accélération), puis carte de fin de 8 temps.
-const PLAN = [...Array(10).fill(2), ...Array(4).fill(1)];
+// Découpage en temps : 7 vues de 4 temps (une mesure, environ 2 s : Tao trouvait 1 s trop rapide), puis carte de fin de 8 temps.
+const PLAN = Array(7).fill(4);
 const FIN = 8;
 const TOTAL_BEATS = PLAN.reduce((a, b) => a + b, 0) + FIN;
 const DUREE = TOTAL_BEATS * BEAT;
@@ -89,12 +89,12 @@ window.setT=(T)=>{
     const iw=e.im.naturalWidth*H/e.im.naturalHeight, scaleFit=Math.max(1,W/iw);
     const w=iw*scaleFit, marge=Math.max(0,w-W);
     const p=Math.min(Math.max((T-v.d)/(v.f-v.d),0),1);
-    // panoramique lent dans la marge disponible (centré, amplitude 45 %)
-    const c=marge/2, amp=marge*0.45;
+    // panoramique lent dans la marge disponible (centré, amplitude 20 %)
+    const c=marge/2, amp=marge*0.2;
     const x=-(c+(v.sens>0?-amp+2*amp*p:amp-2*amp*p));
     e.im.style.width=w+'px';e.im.style.height=(H*scaleFit)+'px';e.im.style.left=x+'px';e.im.style.top=(-(H*scaleFit-H)/2)+'px';
-    const entree=i===0?1:ease((T-v.d)/0.16);
-    const zoom=(v.fin?1+0.06*p:1.04-0.04*p)+0.025*punch;
+    const entree=i===0?1:ease((T-v.d)/0.35);
+    const zoom=(v.fin?1+0.04*p:1.03-0.03*p)+0.012*punch;
     e.s.style.transform='translateX('+((1-entree)*W*(v.sens>0?1:-1))+'px) scale('+zoom+')';
   });
   document.getElementById('flash').style.opacity=(vues.some((v,i)=>i>0&&T>=v.d&&T<v.d+0.12)?0.18*(1-((T%BEAT)/0.12)):0).toFixed(3);
