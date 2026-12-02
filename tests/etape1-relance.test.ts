@@ -10,7 +10,7 @@ test("adresse de repli (acheteur sans email) : reconnue, jamais relancée par em
   assert.equal(isFallbackEmail(null), false);
 });
 
-test("relance de l'étape 1 : 3 emails (aide, contenu, dernier) à 1 h, 24 h, 72 h", () => {
-  assert.deepEqual(ETAPE1_DELAYS_HOURS, [1, 24, 72]);
-  assert.deepEqual([0, 1, 2, 5].map(etape1KindForStep), ["help", "value", "last", "last"]);
+test("relance de l'étape 1 : 2 emails centrés sur le bonus (aide, dernier rappel) à 1 h et 24 h", () => {
+  assert.deepEqual(ETAPE1_DELAYS_HOURS, [1, 24]);
+  assert.deepEqual([0, 1, 5].map(etape1KindForStep), ["help", "last", "last"]);
 });

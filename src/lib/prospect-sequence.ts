@@ -117,14 +117,14 @@ export function discountedOffrePrice(price: number, discount: number) {
 }
 
 /**
- * Séquence « etape1 » (fiche en 2 étapes, décision de Tao du 30 nov. 2026) : paiement abandonné ou échoué du plan et
- * devis à 19 000 FCFA. 3 emails : aide au paiement (1 h), ce que contient le plan et devis et la suite (24 h), dernier
- * rappel (72 h). Pas de réduction, pas de Catalogue Premium.
+ * Séquence « etape1 » (fiche en 2 étapes) : paiement abandonné ou échoué du plan et devis à 19 000 FCFA. Décision de
+ * Tao du 2 déc. 2026 : 2 emails centrés sur le bonus (5 plans et devis offerts) : aide au paiement + bonus (1 h),
+ * dernier rappel du bonus (24 h). Pas de réduction en plus, pas de Catalogue Premium.
  */
-export const ETAPE1_DELAYS_HOURS = [1, 24, 72];
+export const ETAPE1_DELAYS_HOURS = [1, 24];
 
-export type Etape1EmailKind = "help" | "value" | "last";
+export type Etape1EmailKind = "help" | "last";
 
 export function etape1KindForStep(step: number): Etape1EmailKind {
-  return (["help", "value", "last"] as const)[Math.min(Math.max(step, 0), 2)];
+  return (["help", "last"] as const)[Math.min(Math.max(step, 0), 1)];
 }
