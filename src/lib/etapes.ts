@@ -41,12 +41,34 @@ export function guaranteeDays(): number {
   return etapes.garantieJours;
 }
 
+export type Etape1Bonus = {
+  /** « villas » ou « duplex ». */
+  label: string;
+  /** Nombre de plans offerts (5). */
+  count: number;
+  /** Références des plans offerts, pour un acheteur d'un autre modèle. */
+  codes: string[];
+  /** Valeur des plans offerts au prix de l'étape 1 (5 × 19 000). */
+  value: number;
+  /** Clé R2 du PDF du bonus pour l'acheteur du modèle boughtCode (sans ce modèle s'il fait partie du bonus). */
+  pdfKey: (boughtCode?: string) => string;
+};
+
 /**
- * Bonus offert avec le plan et devis : le catalogue PDF de la catégorie du modèle.
- * others = nombre d'autres modèles du PDF ; pdfKey = clé R2 du PDF (vide tant qu'il n'est pas envoyé).
+ * Bonus offert avec le plan et devis (décision de Tao du 2 déc. 2026) : 5 plans et devis complets de la même catégorie,
+ * extraits des catalogues A3. Si l'acheteur prend un modèle du bonus, le modèle de réserve le remplace.
  */
-export function etape1Bonus(category: string): { label: string; others: number; pdfKey: string } | null {
-  const b = (etapes.bonus as Record<string, { total: number; pdf: string } | undefined>)[category];
-  if (!b || b.total < 2) return null;
-  return { label: category === "duplex" ? "duplex" : "villas", others: b.total - 1, pdfKey: b.pdf };
+export function etape1Bonus(category: string, boughtCode?: string): Etape1Bonus | null {
+  const all = etapes.bonus as unknown as Record<string, { modeles: string[]; reserve: string } | string | undefined>;
+  const b = all[category];
+  if (!b || typeof b === "string" || b.modeles.length === 0) return null;
+  const dossier = typeof all.dossier === "string" ? all.dossier : "private/bonus/plans";
+  const pick = (code?: string) => (code && b.modeles.includes(code) ? [...b.modeles.filter((c) => c !== code), b.reserve] : b.modeles);
+  return {
+    label: category === "duplex" ? "duplex" : "villas",
+    count: b.modeles.length,
+    codes: pick(boughtCode),
+    value: b.modeles.length * etapes.etape1,
+    pdfKey: (code?: string) => (code && b.modeles.includes(code) ? `${dossier}/${category}-sans-${code}.pdf` : `${dossier}/${category}.pdf`),
+  };
 }

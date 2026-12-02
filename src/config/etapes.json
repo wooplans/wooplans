@@ -3,16 +3,29 @@
   "etape1": 19000,
   "_noteOffre": "Offre du jour (décision de Tao du 30 nov. 2026, sur le modèle de l'ancienne page shop.wooplans.com) : prix barré et bandeau « -50 % · offre valable ce <jour> », renouvelé chaque jour à minuit (heure du visiteur).",
   "etape1Barre": 38000,
-  "_noteBonus": "Bonus offert avec le plan et devis : le catalogue PDF de la catégorie (villas ou duplex). total = nombre de modèles dans ce PDF (la fiche annonce total - 1 « autres » modèles). pdf = clé R2 (bucket MEDIA) du PDF ; PDF envoyés par Tao le 30 nov. 2026 (57 villas, 40 duplex), déposés par .github/workflows/bonus-catalogue-pdf.yml.",
+  "_noteBonus": "Bonus offert avec le plan et devis (décision de Tao du 2 déc. 2026, remplace le catalogue complet) : 5 plans et devis complets de la même catégorie, offerts « aujourd'hui » (compte à rebours du jour). Modèles choisis hors des modèles qui vendent ou que les pubs poussent ; reserve remplace un modèle du bonus si l'acheteur prend justement celui-là. PDF extraits des catalogues A3 et déposés dans R2 par .github/workflows/bonus-catalogue-pdf.yml : <dossier>/<catégorie>.pdf, ou <catégorie>-sans-<CODE>.pdf.",
   "bonus": {
     "villa": {
-      "total": 57,
-      "pdf": "private/bonus/catalogue-villas.pdf"
+      "modeles": [
+        "V2-001",
+        "V3-005",
+        "V4-006",
+        "V4-022",
+        "V5-007"
+      ],
+      "reserve": "V3-028"
     },
     "duplex": {
-      "total": 40,
-      "pdf": "private/bonus/catalogue-duplex.pdf"
-    }
+      "modeles": [
+        "D4-036",
+        "D4-012",
+        "D4-026",
+        "D5-016",
+        "D5-020"
+      ],
+      "reserve": "D4-002"
+    },
+    "dossier": "private/bonus/plans"
   },
   "_noteGarantie": "Garantie satisfait ou remboursé (engagement de Tao du 30 nov. 2026) : délai en jours après l'achat.",
   "garantieJours": 7,

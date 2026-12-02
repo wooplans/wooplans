@@ -13,7 +13,7 @@ export const NAV_LINKS = [
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-40 bg-primary text-white shadow-sm">
+    <header className="site-header sticky top-0 z-40 bg-primary text-white shadow-sm">
       <nav className="container-page flex h-16 items-center justify-between gap-4">
         <Logo height={42} />
         <ul className="hidden items-center gap-7 text-sm font-medium text-white/85 lg:flex">

@@ -83,14 +83,14 @@ export async function GET(request: NextRequest) {
       offre: offre ? { id: offre.id, price: offre.price } : null,
       etape2,
       download: plan && !offre && intent.status === "paid" ? `/api/plan-devis/${intent.id}` : null,
-      // Bonus de l'étape 1 (catalogue PDF de la catégorie), dès que son fichier est en ligne.
+      // Bonus de l'étape 1 : 5 plans et devis de la catégorie.
       bonus: bonusFor(plan, etape2, intent),
     },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
-function bonusFor(plan: { category: string } | null | undefined, etape2: unknown, intent: { id: string; status: string }) {
-  const bonus = plan && etape2 && intent.status === "paid" ? etape1Bonus(plan.category) : null;
-  return bonus?.pdfKey ? { url: `/api/plan-devis/${intent.id}/bonus`, label: bonus.label, count: bonus.others } : null;
+function bonusFor(plan: { category: string; code: string } | null | undefined, etape2: unknown, intent: { id: string; status: string }) {
+  const bonus = plan && etape2 && intent.status === "paid" ? etape1Bonus(plan.category, plan.code) : null;
+  return bonus ? { url: `/api/plan-devis/${intent.id}/bonus`, label: bonus.label, count: bonus.count, codes: bonus.codes } : null;
 }

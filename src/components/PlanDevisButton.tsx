@@ -279,10 +279,18 @@ export function PlanDevisButton({ plan, label, ctaId, className, fallbackHref, e
                 {/* Rappel de l'offre de la fiche (1er déc. 2026 : des visiteurs refermaient le formulaire en quelques secondes). */}
                 {etape1Price ? (
                   <div className="mt-2 space-y-0.5 text-[13px] font-semibold">
-                    <p className="text-red-600">
-                      🔥 -{etape1Discount()} % aujourd&apos;hui seulement · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
-                    </p>
-                    {etape1Bonus ? <p>🎁 {etape1Bonus}</p> : null}
+                    {etape1Bonus ? (
+                      <>
+                        <p>🔥 -{etape1Discount()} %</p>
+                        <p className="text-red-600">
+                          🎁 {etape1Bonus} · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-red-600">
+                        🔥 -{etape1Discount()} % aujourd&apos;hui seulement · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+                      </p>
+                    )}
                     <p>✅ Satisfait ou remboursé</p>
                   </div>
                 ) : null}

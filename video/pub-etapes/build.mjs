@@ -21,6 +21,11 @@ const MODELES = [
   ["D5-012", "Duplex", 5, 234, "R+1"],
   ["V4-036", "Villa", 4, 233, "Plain-pied"],
   ["V3-014", "Villa", 3, 201, "Plain-pied"],
+  ["V4-032", "Villa", 4, 177, "Plain-pied"],
+  ["V3-025", "Villa", 3, 108, "Plain-pied"],
+  ["V3-009", "Villa", 3, 127, "Plain-pied"],
+  ["D4-043", "Duplex", 4, 318, "R+1"],
+  ["D4-019", "Duplex", 4, 338, "R+1"],
 ];
 const b64 = (f) => fs.readFileSync(f).toString("base64");
 const logo = `data:image/png;base64,${b64(path.join(here, "wooplans-logo-white.png"))}`;
@@ -64,12 +69,12 @@ h1{font-weight:800;font-size:58px;line-height:1.05;text-align:center;letter-spac
 .prix{display:flex;align-items:baseline;gap:22px}
 .barre{font-weight:700;font-size:40px;color:rgba(255,255,255,.6);text-decoration:line-through}
 .vrai{font-weight:800;font-size:84px;color:#E7C36C;letter-spacing:-2px}.vrai small{font-size:40px;letter-spacing:0}
-.cta{width:100%;background:#F08A2E;color:#1E2933;border-radius:999px;text-align:center;font-weight:800;font-size:54px;padding:32px 20px;box-shadow:0 10px 0 #b8611a}
+.cta{width:100%;background:linear-gradient(180deg,#FF8A1F,#FF5A00);color:#fff;border:5px solid #FFE08A;border-radius:999px;text-align:center;font-weight:800;font-size:45px;white-space:nowrap;padding:34px 16px;box-shadow:0 10px 0 #a33a00,0 0 40px rgba(255,138,31,.55);text-shadow:0 3px 0 rgba(0,0,0,.25);letter-spacing:-.5px}.cta b{display:inline-block;margin-left:14px}
 </style></head><body>
 <div class="photo"><img class="logo" src="${logo}"><span class="badge">-50 %</span><span class="pill">${type} · ${ch} chambres · ${m2} m²</span></div>
 <div class="bas"><h1>Le plan et le devis<br>${type === "Duplex" ? "de ce duplex" : "de cette villa"}</h1>
 <p class="prix"><span class="barre">38 000</span><span class="vrai">19 000 <small>FCFA</small></span></p>
-<div class="cta">⬇ Télécharger le plan et devis</div></div>
+<div class="cta">TÉLÉCHARGER LE PLAN ET DEVIS<b>➜</b></div></div>
 </body></html>`;
 const browser = await chromium.launch();
 const p = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
