@@ -106,6 +106,13 @@ export async function getPublicPlan(slug: string) {
   })) as PublicPlan | undefined;
 }
 
+/** Modèles publiés par référence (V3-005…), dans l'ordre demandé : plans offerts en bonus de la fiche en 2 étapes. */
+export async function getPublicPlansByCodes(codes: string[]) {
+  if (codes.length === 0) return [];
+  const rows = (await getDb().query.plans.findMany({ columns: publicColumns, where: and(published, inArray(schema.plans.code, codes)) })) as PublicPlan[];
+  return codes.flatMap((c) => rows.filter((r) => r.code === c));
+}
+
 export async function getSimilarPublicPlans(plan: PublicPlan, limit = 3) {
   return getDb().query.plans.findMany({
     columns: publicColumns,

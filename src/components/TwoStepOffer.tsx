@@ -2,7 +2,8 @@ import type { FaqItem } from "@/components/Faq";
 import { PaymentMethods } from "@/components/ProjectOffer";
 import { CUSTOM_PLAN_DELIVERY, type CustomPlanOffer } from "@/lib/custom-plans";
 import { PlanDevisButton } from "@/components/PlanDevisButton";
-import { DailyOfferCountdown, DailyOfferDate } from "@/components/DailyOffer";
+import { BonusDeadline, DailyOfferCountdown } from "@/components/DailyOffer";
+import { responsiveImage, SIZES } from "@/lib/media-size";
 import { etape1AnchorPrice, etape1Bonus, etape1Discount, etape1Price, etape1ProductId, etape2Offer, guaranteeDays } from "@/lib/etapes";
 import { formatFcfa } from "@/lib/plans";
 import { whatsappLink } from "@/lib/site";
@@ -47,7 +48,7 @@ export function Etape1Button({ plan, ctaId, className, label = "Télécharger le
 
 function bonusText(plan: Plan) {
   const b = etape1Bonus(plan.category);
-  return b ? `+ ${b.others} autres ${b.label} en PDF ${b.label === "duplex" ? "offerts" : "offertes"}` : undefined;
+  return b ? `+ ${b.count} plans et devis offerts aujourd'hui` : undefined;
 }
 
 /** Rassurance sous chaque bouton d'achat : garantie et livraison immédiate. */
@@ -76,9 +77,11 @@ function OfferPrice({ dark = false }: { dark?: boolean }) {
 
 /**
  * Carte d'achat du haut de la fiche (structure de l'ancienne page shop.wooplans.com, qui vendait bien) :
- * le prix du jour barré, la date de validité, le bouton, la garantie.
+ * le prix du jour barré, le bonus du jour, le bouton, la garantie. Le compte à rebours est sur le bonus (décision de Tao
+ * du 2 déc. 2026 : la réduction reste, l'urgence porte sur les plans offerts).
  */
 export function TwoStepOffer({ plan }: { plan: Plan }) {
+  const bonus = etape1Bonus(plan.category);
   return (
     <div id="offre" className="mt-4 scroll-mt-20 rounded-2xl border-2 border-primary/25 bg-surface p-4 text-center shadow-sm sm:p-5">
       <p className="flex items-center justify-center gap-2 text-sm font-bold text-primary">
@@ -88,8 +91,14 @@ export function TwoStepOffer({ plan }: { plan: Plan }) {
       <div className="mt-2.5">
         <OfferPrice />
       </div>
-      <DailyOfferDate className="mt-1 text-[13px] font-semibold text-foreground/70" />
-      <DailyOfferCountdown className="mt-3" />
+      {bonus ? (
+        <a href="#bonus" className="mt-3 block rounded-xl border-2 border-dashed border-secondary/60 bg-secondary/10 px-3 py-2 text-[14px] font-extrabold leading-snug text-secondary">
+          🎁 + {bonus.count} plans et devis offerts aujourd&apos;hui seulement
+          <span className="block text-[12px] font-semibold text-foreground/65">d&apos;une valeur de {amount(bonus.value)} FCFA · voir les modèles ↓</span>
+        </a>
+      ) : (
+        <DailyOfferCountdown className="mt-3" />
+      )}
       {/* Repère de la barre fixe du bas. */}
       <div id="offre-bouton" className="mt-3">
         <Etape1Button plan={plan} ctaId="plan_etape1" className="btn-cta w-full px-4 py-3.5 text-base" />
@@ -104,8 +113,10 @@ export function TwoStepOffer({ plan }: { plan: Plan }) {
  * Bloc « Ce que vous recevez tout de suite » (bloc sombre de l'ancienne page) : le contenu, le bonus PDF,
  * le compte à rebours du jour et le bouton.
  */
-export function TwoStepValue({ plan }: { plan: Plan }) {
-  const bonus = etape1Bonus(plan.category);
+type BonusPlan = { slug: string; code: string; name: string; bedrooms: number; surfaceTotal: number; coverImage: string | null };
+
+export function TwoStepValue({ plan, bonusPlans = [] }: { plan: Plan; bonusPlans?: BonusPlan[] }) {
+  const bonus = etape1Bonus(plan.category, plan.code);
   const items = [
     "Le plan de distribution avec toutes les dimensions",
     "Le devis détaillé, de la fondation aux finitions",
@@ -128,21 +139,49 @@ export function TwoStepValue({ plan }: { plan: Plan }) {
           ))}
         </ul>
         {bonus ? (
-          <div className="mt-5 rounded-xl border-2 border-dashed border-highlight/70 p-4">
-            <span className="rounded-md bg-highlight px-2 py-0.5 text-xs font-extrabold text-foreground">🎁 Bonus offert</span>
-            <p className="mt-2 text-[15px] font-bold leading-snug">
-              + {bonus.others} autres {bonus.label} en PDF, gratuitement
+          <div id="bonus" className="mt-5 scroll-mt-14 rounded-xl border-2 border-dashed border-highlight/70 p-4">
+            <span className="rounded-md bg-highlight px-2 py-0.5 text-xs font-extrabold text-foreground">🎁 Bonus du jour</span>
+            <p className="mt-2 text-[17px] font-extrabold leading-snug">
+              + {bonus.count} plans et devis de {bonus.label} offerts
             </p>
-            <p className="mt-1 text-sm text-white/75">
-              Notre catalogue des {bonus.label}, pour comparer avec d&apos;autres modèles avant de choisir votre maison.
+            <p className="mt-1 text-sm text-white/80">
+              Plan de distribution, devis détaillé et taille de terrain, comme votre plan : d&apos;une valeur de{" "}
+              <span className="font-bold text-highlight">{amount(bonus.value)} FCFA</span>, pour comparer avant de choisir.
             </p>
+            {bonusPlans.length > 0 ? (
+              <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {bonusPlans.map((p) => (
+                  <li key={p.code} className="overflow-hidden rounded-lg bg-white/10">
+                    <div className="relative aspect-[4/3] bg-white/10">
+                      {p.coverImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img {...responsiveImage(p.coverImage, [160, 320], SIZES.card)} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                      ) : null}
+                      <span className="absolute left-1 top-1 rounded bg-highlight px-1 text-[10px] font-extrabold text-foreground">OFFERT</span>
+                    </div>
+                    <p className="px-1.5 py-1 text-[11px] font-semibold leading-tight">
+                      {p.code}
+                      <span className="block font-normal text-white/70">
+                        {p.bedrooms} ch. · {p.surfaceTotal} m²
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="mt-4 rounded-xl bg-white px-3 py-3 text-foreground">
+              <DailyOfferCountdown label="Bonus offert encore pendant" />
+              <BonusDeadline className="mt-1 text-center text-[12px] font-semibold text-foreground/65" />
+            </div>
           </div>
         ) : null}
         <div className="mt-5 text-center">
           <OfferPrice dark />
-          <div className="mt-3 rounded-xl bg-white px-3 py-3 text-foreground">
-            <DailyOfferCountdown />
-          </div>
+          {bonus ? null : (
+            <div className="mt-3 rounded-xl bg-white px-3 py-3 text-foreground">
+              <DailyOfferCountdown />
+            </div>
+          )}
           <Etape1Button plan={plan} ctaId="plan_etape1_offre" label="Profiter de l'offre maintenant" className="btn-cta mt-3 w-full px-4 py-3.5 text-base" />
           <OfferReassurance dark className="mt-3" />
         </div>
@@ -202,8 +241,8 @@ export function twoStepFaq({ plan, offer }: { plan: Plan; offer: CustomPlanOffer
     ...(bonus
       ? [
           {
-            question: "Comment je reçois le bonus ?",
-            answer: `Le catalogue des ${bonus.label} en PDF (${bonus.others} autres modèles) vous est envoyé avec votre plan et devis. C'est un cadeau : il est inclus dans le prix.`,
+            question: "Comment je reçois les plans offerts ?",
+            answer: `Les ${bonus.count} plans et devis de ${bonus.label} offerts aujourd'hui vous sont envoyés en PDF avec votre plan et devis, dès le paiement validé. C'est un cadeau : ils sont inclus dans le prix.`,
           },
         ]
       : []),

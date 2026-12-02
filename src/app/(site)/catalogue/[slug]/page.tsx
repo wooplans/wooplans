@@ -17,7 +17,7 @@ import { PlanDevisButton } from "@/components/PlanDevisButton";
 import { PlanDevisTeaser } from "@/components/PlanDevisTeaser";
 import { Etape1Button, OfferReassurance, TwoStepOffer, TwoStepTimeline, TwoStepValue, twoStepFaq } from "@/components/TwoStepOffer";
 import { DailyOfferBanner } from "@/components/DailyOffer";
-import { etape1AnchorPrice, etape1Discount, etape1Price } from "@/lib/etapes";
+import { etape1AnchorPrice, etape1Bonus, etape1Discount, etape1Price } from "@/lib/etapes";
 import { FOCUS_STORAGE_KEY } from "@/lib/focus-mode";
 import { LocalAnchor, LocalPriceText } from "@/components/LocalPrice";
 import { ProjectOffer, projectFaq, projectStartLink } from "@/components/ProjectOffer";
@@ -32,6 +32,7 @@ import {
   formatFcfa,
   getPlanTeaser,
   getPublicPlan,
+  getPublicPlansByCodes,
   getSimilarPublicPlans,
   levelsLabel,
 } from "@/lib/plans";
@@ -88,11 +89,13 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const fiche2 = apercu === "fiche2";
   const plan = await getPublicPlan((await params).slug);
   if (!plan) notFound();
-  const [similar, planCount, downloads, teaser] = await Promise.all([
+  const bonusCodes = etape1Bonus(plan.category, plan.code)?.codes ?? [];
+  const [similar, planCount, downloads, teaser, bonusPlans] = await Promise.all([
     getSimilarPublicPlans(plan),
     countPublishedPlans(),
     countPlanDevisDownloads(),
     getPlanTeaser(plan.slug).catch(() => null),
+    getPublicPlansByCodes(bonusCodes).catch(() => []),
   ]);
   const budget = formatBudgetRange(plan.budgetMin, plan.budgetMax);
   const offer = customPlanOffer(plan.category);
@@ -131,7 +134,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
         {/* Mode « sans distraction » (menu sans Espace Premium ni Catalogue Premium), comme pour les pubs plan_devis. */}
         <script dangerouslySetInnerHTML={{ __html: `try{sessionStorage.setItem(${JSON.stringify(FOCUS_STORAGE_KEY)},"1");document.documentElement.setAttribute("data-focus","1")}catch(e){}` }} />
         {/* Offre du jour (structure de l'ancienne page shop.wooplans.com, décision de Tao du 30 nov. 2026). */}
-        <DailyOfferBanner discount={etape1Discount()} />
+        <DailyOfferBanner bonusCount={etape1Bonus(plan.category)?.count ?? 0} discount={etape1Discount()} />
         <div className="container-page pb-10 pt-3 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr] lg:gap-10">
             <div className="relative">
@@ -176,7 +179,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
             <Testimonials variant="row" source="plan_etapes" items={TESTIMONIALS_PLAN_DEVIS} />
           </section>
 
-          <TwoStepValue plan={plan} />
+          <TwoStepValue plan={plan} bonusPlans={bonusPlans} />
 
           <TwoStepTimeline plan={plan} offer={etapes} />
 
@@ -211,7 +214,8 @@ export default async function PlanPage({ params, searchParams }: Props) {
           <div className="mt-10 rounded-2xl bg-primary p-5 text-center text-white">
             <p className="font-heading text-lg font-extrabold">Je démarre mon projet maintenant</p>
             <p className="mt-1 text-sm text-white/85">
-              {formatFcfa(etape1Price())} au lieu de <span className="line-through">{formatFcfa(etape1AnchorPrice())}</span> · aujourd&apos;hui seulement
+              {formatFcfa(etape1Price())} au lieu de <span className="line-through">{formatFcfa(etape1AnchorPrice())}</span>
+              {etape1Bonus(plan.category) ? <> · 🎁 + {etape1Bonus(plan.category)?.count} plans offerts aujourd&apos;hui</> : <> · aujourd&apos;hui seulement</>}
             </p>
             <Etape1Button plan={plan} ctaId="plan_etape1_bas" className="btn-cta mt-4 w-full py-3.5 text-base" />
             <OfferReassurance dark className="mt-3" />

@@ -1,11 +1,11 @@
-name: Bonus de la fiche (catalogue PDF villas / duplex)
+name: Bonus de la fiche (5 plans et devis villas / duplex)
 
-# Dépose les 2 PDF du catalogue (envoyés par Tao le 30 nov. 2026 sur Google Drive) dans le bucket R2 du site (binding MEDIA),
-# sous private/bonus/ : servis seulement aux acheteurs du plan et devis par /api/plan-devis/<id>/bonus (clés dans src/config/etapes.json).
+# Bonus du plan et devis : extrait des 2 catalogues A3 (Google Drive, envoyés par Tao le 30 nov. 2026) les 5 plans offerts par catégorie
+# (villa.pdf, duplex.pdf et une variante par modèle du bonus), déposés sous private/bonus/plans/ et servis seulement aux acheteurs du plan et devis par /api/plan-devis/<id>/bonus (clés dans src/config/etapes.json).
 on:
   push:
     branches: ["master", "claude/**"]
-    paths: [".github/workflows/bonus-catalogue-pdf.yml"]
+    paths: [".github/workflows/bonus-catalogue-pdf.yml", "scripts/bonus/build-bonus-pdfs.py", "src/config/etapes.json"]
   workflow_dispatch:
 
 jobs:
@@ -19,14 +19,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Téléchargement depuis Google Drive et envoi dans R2
+      - uses: actions/checkout@v4
+      - name: Catalogues A3 (Google Drive) et extraction des 5 plans du bonus
+        # Décision de Tao du 2 déc. 2026 : 5 plans et devis offerts par catégorie (src/config/etapes.json), extraits des catalogues A3.
         run: |
           set -e
-          put() {
+          pip install -q pypdf
+          sudo apt-get install -y -q poppler-utils >/dev/null
+          get() {
             curl -fsSL -o "$2.pdf" "https://drive.usercontent.google.com/download?id=$1&export=download&confirm=t"
             head -c 5 "$2.pdf" | grep -q "%PDF" || { echo "$2 : pas un PDF"; exit 1; }
-            ls -l "$2.pdf"
-            npx --yes wrangler@4 r2 object put "plans-catalogue-images/private/bonus/$2.pdf" --file "$2.pdf" --content-type application/pdf --remote
           }
-          put 1drzEOB7EaYBweCJ4TbKooZ9zOauqyaDT catalogue-villas
-          put 1v5wsRLNCenSdXRvi6mkAZmoNTV2E84Xe catalogue-duplex
+          get 1drzEOB7EaYBweCJ4TbKooZ9zOauqyaDT catalogue-villas
+          get 1v5wsRLNCenSdXRvi6mkAZmoNTV2E84Xe catalogue-duplex
+          python3 scripts/bonus/build-bonus-pdfs.py src/config/etapes.json catalogue-villas.pdf catalogue-duplex.pdf bonus
+      - name: Envoi dans R2
+        run: |
+          set -e
+          dossier=$(jq -r .bonus.dossier src/config/etapes.json)
+          for f in bonus/*.pdf; do
+            npx --yes wrangler@4 r2 object put "plans-catalogue-images/$dossier/$(basename "$f")" --file "$f" --content-type application/pdf --remote
+          done

@@ -18,16 +18,44 @@ function useToday(): string | null {
   return today;
 }
 
-/** Bandeau du haut de la fiche : « 🔥 -50 % · Offre valable ce Lundi 30 novembre ». */
-export function DailyOfferBanner({ discount }: { discount: number }) {
+/** Jour du visiteur en minuscules, sans la date (« mercredi »). */
+function useWeekday(): string | null {
+  const [day, setDay] = useState<string | null>(null);
+  useEffect(() => setDay(new Date().toLocaleDateString("fr-FR", { weekday: "long" })), []);
+  return day;
+}
+
+/**
+ * Bandeau du haut de la fiche, collé en haut de l'écran au scroll (décision de Tao du 2 déc. 2026 : l'urgence porte sur
+ * le bonus) : « 🎁 5 plans offerts aujourd'hui mercredi · ⏰ 07:42:10 ». Sans bonus : la réduction du jour.
+ */
+export function DailyOfferBanner({ discount, bonusCount = 0 }: { discount: number; bonusCount?: number }) {
   const today = useToday();
+  const weekday = useWeekday();
   return (
-    <div className="bg-foreground px-4 py-2 text-center text-[13px] font-bold leading-snug text-highlight">
+    <div className="daily-offer-banner sticky top-0 z-50 bg-foreground px-3 py-2 text-center text-[13px] font-bold leading-snug text-highlight shadow-md">
       <span className="min-h-[1.25rem]">
-        🔥 -{discount} % · Offre valable ce {today ?? "jour"} · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+        {bonusCount > 0 ? (
+          <>
+            <a href="#bonus" className="underline-offset-2 hover:underline">
+              🎁 {bonusCount} plans offerts aujourd&apos;hui{weekday ? ` ${weekday}` : ""}
+            </a>{" "}
+            · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+          </>
+        ) : (
+          <>
+            🔥 -{discount} % · Offre valable ce {today ?? "jour"} · <span className="alarm-ring" aria-hidden>⏰</span> <DailyOfferMiniCountdown />
+          </>
+        )}
       </span>
     </div>
   );
+}
+
+/** « Offert aujourd'hui mercredi jusqu'à 23h59 » (bonus de la fiche). */
+export function BonusDeadline({ className = "" }: { className?: string }) {
+  const weekday = useWeekday();
+  return <p className={`min-h-[1.25rem] ${className}`}>Offerts aujourd&apos;hui{weekday ? ` ${weekday}` : ""} jusqu&apos;à 23h59</p>;
 }
 
 /** « Valable ce lundi 30 novembre avant 23h59 », sous le prix. */

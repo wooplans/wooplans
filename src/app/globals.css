@@ -166,3 +166,7 @@ html[data-focus] [data-focus-hide] { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .alarm-ring, .timer-beat { animation: none; }
 }
+
+/* Fiche en 2 étapes (demande de Tao du 2 déc. 2026) : la barre d'alerte du bonus reste collée en haut au scroll,
+   l'en-tête du site (menu) défile avec la page. */
+html:has(.daily-offer-banner) .site-header { position: relative; }
