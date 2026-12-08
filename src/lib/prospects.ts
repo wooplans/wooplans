@@ -28,7 +28,7 @@ import {
   type ProspectSequenceSettings,
 } from "@/lib/prospect-sequence";
 import { getSetting, setSetting } from "@/lib/settings";
-import { cataloguePrice, catalogueReservedPrice, whatsappLink } from "@/lib/site";
+import { cataloguePrice, catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice, whatsappLink } from "@/lib/site";
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { endsText } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
@@ -590,6 +590,8 @@ export async function runProspectSequence(now = new Date()) {
         catalogueUrl: siteUrl(`/r/${p.id}.email`),
         publicPrice: price,
         reservedPrice: formatFcfa(catalogueReservedPrice()),
+        strikePrice: formatFcfa(catalogueStrikePrice()),
+        priceRises: catalogueReservedIsDiscount(),
         until: label,
         ends: active && label ? endsText(active, label, now) : undefined,
         models: planCount,

@@ -40,6 +40,8 @@ export function GuideThanks(props: {
   cataloguePrice: string;
   /** Prix réservé aux acheteurs (« 29 000 FCFA »), affiché avec sa date quand /api/guide/statut la donne. */
   reservedPrice?: string;
+  /** Quand le prix réservé égale le prix public : l'ancien prix barré (« 39 000 FCFA »), sans date de fin. */
+  strikePrice?: string;
   catalogueUrl: string;
   whatsappUrl: string;
   video: string;
@@ -224,7 +226,11 @@ export function GuideThanks(props: {
                 Voir le Catalogue Premium
               </a>
             )}
-            {data?.reserved && props.reservedPrice ? (
+            {props.strikePrice ? (
+              <p className="text-white/85">
+                <strong className="text-white">{props.cataloguePrice}</strong> au lieu de <span className="line-through">{props.strikePrice}</span> · paiement unique · version numérique (espace en ligne + fiches PDF)
+              </p>
+            ) : data?.reserved && props.reservedPrice ? (
               <p className="text-white/85">
                 Prix public : {props.cataloguePrice} ·{" "}
                 <strong className="text-white">

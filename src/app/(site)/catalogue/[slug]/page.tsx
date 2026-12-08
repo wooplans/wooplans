@@ -100,9 +100,9 @@ export default async function PlanPage({ params, searchParams }: Props) {
   const budget = formatBudgetRange(plan.budgetMin, plan.budgetMax);
   const offer = customPlanOffer(plan.category);
   // Offre « plan et devis » du modèle, puis plans complets : visible seulement si OFFRE_PROJET = "1" (aperçu), et pour une villa ou un duplex.
-  // Fiche en 2 étapes (mise en ligne par Tao le 29 nov. 2026) pour toute villa et tout duplex : plan et devis à 19 000,
-  // puis plans complets à prix réservé. L'ancienne fiche reste visible avec ?apercu=ancienne (comparaison).
-  const etapes = apercu !== "ancienne" && !fiche2 && offer ? offer : null;
+  // Retour au tunnel « fiche → Catalogue Premium » (décision de Tao du 8 déc. 2026 : l'extrait et la fiche vendent le
+  // catalogue, plus de plan et devis à 19 000 sur les fiches). La fiche en 2 étapes reste visible avec ?apercu=etapes.
+  const etapes = apercu === "etapes" && offer ? offer : null;
   const project = !fiche2 && !etapes && getEnv().OFFRE_PROJET === "1" && offer ? offer : null;
   const faq = etapes ? twoStepFaq({ plan, offer: etapes }) : project ? projectFaq({ plan, offer: project, planCount }) : null;
   const online = Boolean(project && planProductId());

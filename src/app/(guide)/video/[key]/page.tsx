@@ -6,6 +6,7 @@ import { TrackedVideo, VideoCta, VideoOpen } from "@/components/video/TrackedVid
 import { deadlineLabel, offerFor, publicOffer, RESERVED_COOKIE } from "@/lib/catalogue-offer";
 import { EXTRAIT_SUITE_PATH } from "@/lib/lead-offers";
 import { formatFcfa } from "@/lib/plans";
+import { catalogueStrikePrice } from "@/lib/site";
 import { TESTIMONIALS } from "@/lib/testimonials";
 import { videoPage } from "@/lib/videos";
 
@@ -66,7 +67,11 @@ export default async function VideoPageRoute({ params }: { params: Promise<{ key
           <p className="mt-1 font-semibold">Les plans cotés et les devis de nos 100 villas et duplex</p>
           <p className="mt-2 flex flex-wrap items-end gap-x-3">
             <span className="text-3xl font-bold text-primary">{formatFcfa(offer.price)}</span>
-            <span className="pb-1 text-sm text-muted">{reserved ? `au lieu de ${formatFcfa(publicOffer().price)} (prix public)` : "paiement unique, accès à vie"}</span>
+            <span className="pb-1 text-sm text-muted">{reserved
+              ? publicOffer().price > offer.price
+                ? `au lieu de ${formatFcfa(publicOffer().price)} (prix public)`
+                : `au lieu de ${formatFcfa(catalogueStrikePrice())}`
+              : "paiement unique, accès à vie"}</span>
           </p>
           {reserved && offer.until ? (
             <div className="mt-2 text-sm">
