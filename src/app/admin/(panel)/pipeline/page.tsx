@@ -10,6 +10,8 @@ import campaigns from "@/config/wa-campaigns.json";
 import { campaignAudience, type WaCampaign } from "@/lib/pipeline";
 import { moveProspect, sendCampaign } from "./actions";
 import { requireAdmin } from "@/lib/auth";
+import { SearchBox, SearchNote } from "@/components/admin/SearchBox";
+import { matchesSearch, searchParam } from "@/lib/admin-search";
 
 export const dynamic = "force-dynamic";
 
@@ -27,16 +29,19 @@ const STAGE_STYLE: Record<PipelineStage, string> = {
  * CRM des acheteurs du guide : pipeline par étape (séquence WhatsApp, chaud, tiède, froid, client, projet, désinscrit),
  * déplacement à la main, et liste des numéros d'une étape pour une campagne WhatsApp.
  */
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ numeros?: string }> }) {
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ numeros?: string; q?: string }> }) {
   // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
   // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
   await requireAdmin();
-  const { numeros } = await searchParams;
-  const rows = await getDb().query.prospects.findMany({
+  const { numeros, ...sp } = await searchParams;
+  const q = searchParam(sp.q);
+  const all = await getDb().query.prospects.findMany({
     where: isNotNull(schema.prospects.pipelineStage),
     orderBy: [desc(schema.prospects.lastEventAt)],
     limit: 2000,
   });
+  // Recherche (8 déc. 2026) : nom, email, numéro, pays ; les compteurs et la liste des numéros restent sur toute la base.
+  const rows = q ? all.filter((r) => matchesSearch(q, [r.name, r.email, r.phone, r.country])) : all;
   const byStage = Object.fromEntries(PIPELINE_STAGES.map((s) => [s, rows.filter((r) => r.pipelineStage === s)])) as Record<PipelineStage, typeof rows>;
   const total = rows.length;
   const clients = byStage.client.length;
@@ -52,6 +57,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         title="Pipeline des acheteurs (guide et extrait)"
         subtitle={`${total} acheteurs du guide ou de l'extrait · ${clients} passés au Catalogue Premium (${total ? Math.round((clients / total) * 100) : 0} %) · messages : J0 livraison, J1 vidéo, J3 témoignage + prix, classement à J4 · envois du jour : Relances WhatsApp`}
       />
+
+      <SearchBox q={q} path="/admin/pipeline" placeholder="Chercher un acheteur : nom, numéro, email…" />
+      <SearchNote q={q} count={rows.length} />
 
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {PIPELINE_STAGES.map((s) => (

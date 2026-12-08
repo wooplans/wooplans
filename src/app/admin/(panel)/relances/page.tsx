@@ -19,6 +19,8 @@ import { VIDEOS } from "@/lib/videos";
 import { catalogueReservedPrice } from "@/lib/site";
 import { formatFcfa } from "@/lib/plans";
 import { requireAdmin } from "@/lib/auth";
+import { SearchBox, SearchNote } from "@/components/admin/SearchBox";
+import { matchesSearch, searchParam } from "@/lib/admin-search";
 
 export const dynamic = "force-dynamic";
 
@@ -252,13 +254,14 @@ function PremiumCard({ item, now }: { item: PremiumItem; now: Date }) {
  * CRM des relances WhatsApp à la main (provisoire) : 5 colonnes = les 5 messages (22 nov. 2026). Une carte n'apparaît que le jour
  * où son message est dû. Un clic ouvre WhatsApp avec le message écrit et passe la personne à l'étape suivante.
  */
-export default async function RelancesPage({ searchParams }: { searchParams: Promise<{ rouvrir?: string; annonce?: string }> }) {
+export default async function RelancesPage({ searchParams }: { searchParams: Promise<{ rouvrir?: string; annonce?: string; q?: string }> }) {
   // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
   // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
   await requireAdmin();
   const now = new Date();
   const sp = await searchParams;
   const reopenedId = sp.rouvrir || null;
+  const q = searchParam(sp.q);
   const [announceQueue, emailAllowance] = await Promise.all([extraitAnnounceQueue().catch(() => []), automatedEmailAllowance().catch(() => 0)]);
   const announceMax = Math.min(announceQueue.length, emailAllowance, 80);
   const reopened =
@@ -266,7 +269,7 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
       ? await getDb().query.prospects.findFirst({ where: eq(schema.prospects.id, reopenedId), columns: { id: true, name: true, email: true, phone: true, offerReopenUntil: true } })
       : null;
   const startOfDay = new Date(now.getTime() - ((now.getTime() + 3_600_000) % 86_400_000));
-  const [queue, models, recentClients, projects, noWa] = await Promise.all([
+  const [allQueue, models, recentClients, allProjects, allNoWa] = await Promise.all([
     relanceQueue(now),
     countPublishedPlans(),
     getDb().query.prospects.findMany({
@@ -282,7 +285,13 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
     console.error("Relances Premium : file indisponible", error);
     return [] as PremiumItem[];
   });
-  const premiumDue = premium.filter((i) => i.due);
+  // Recherche (8 déc. 2026) : nom, email, numéro, pays ; avec un mot cherché, les personnes pas encore à relancer apparaissent aussi.
+  const hit = (i: { name: string | null; email: string; phone: string | null; country?: string | null }) => matchesSearch(q, [i.name, i.email, i.phone, i.country]);
+  const queue = allQueue.filter(hit);
+  const projects = allProjects.filter(hit);
+  const noWa = allNoWa.filter(hit);
+  const premiumDue = q ? premium.filter(hit) : premium.filter((i) => i.due);
+  const found = queue.length + projects.length + noWa.length + premiumDue.length;
   const phase1 = await phaseOneStats(30, now).catch((error) => {
     console.error("Passage au catalogue : calcul impossible", error);
     return null;
@@ -304,6 +313,9 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
         title="Relances WhatsApp"
         subtitle={`À envoyer aujourd'hui : ${due.length} message${due.length > 1 ? "s" : ""} · ${upcoming.length} à venir · ${recentClients.length} passé${recentClients.length > 1 ? "s" : ""} au Catalogue Premium en 7 jours`}
       />
+
+      <SearchBox q={q} path="/admin/relances" placeholder="Chercher une personne : nom, numéro WhatsApp, email…" />
+      <SearchNote q={q} count={found} />
 
       {!waManual() ? (
         <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">
@@ -382,7 +394,7 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
                 ))}
               </div>
               {later.length ? (
-                <details className="mt-3 px-1 text-xs">
+                <details open={Boolean(q)} className="mt-3 px-1 text-xs">
                   <summary className="cursor-pointer text-muted">
                     À venir : {later.length} (prochain {when(later[0].dueAt, now)})
                   </summary>
