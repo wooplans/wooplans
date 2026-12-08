@@ -14,9 +14,9 @@
   },
   "vsl": {
     "title": "Avant de construire, choisissez la bonne maison",
-    "intro": "En 5 minutes : pourquoi comparer des dizaines de maisons avant de construire, comment le Catalogue Premium vous aide à choisir, et ce qu'en disent nos clients.",
-    "src": "/assets/videos/vsl-catalogue-premium.mp4",
-    "poster": "/assets/videos/vsl-poster.jpg",
+    "intro": "En 45 secondes : les 100 villas et duplex du Catalogue Premium, avec le plan coté et le devis poste par poste de chaque maison.",
+    "src": "/assets/videos/vsl-45s.mp4",
+    "poster": "/assets/videos/vsl-45s-poster.jpg",
     "og": "/assets/videos/og-vsl.jpg"
   }
 }
