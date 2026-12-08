@@ -35,7 +35,7 @@ export type RelanceRow = {
   aiPriorityReason?: string | null;
 };
 
-export type RelanceGroup = "repondre" | "engage" | "proforma" | "terrain" | "chaud" | "attente";
+export type RelanceGroup = "repondre" | "engage" | "proforma" | "terrain" | "chaud" | "attente" | "autre";
 
 export const GROUP_LABEL: Record<RelanceGroup, string> = {
   repondre: "A écrit, attend votre réponse",
@@ -44,9 +44,10 @@ export const GROUP_LABEL: Record<RelanceGroup, string> = {
   terrain: "Terrain connu : proforma à envoyer",
   chaud: "Chaud : attend le dossier ou les dimensions",
   attente: "Tiède ou froid : relance à 2 mois",
+  autre: "Pas de relance à faire aujourd'hui",
 };
 
-const ORDER: RelanceGroup[] = ["repondre", "engage", "proforma", "terrain", "chaud", "attente"];
+const ORDER: RelanceGroup[] = ["repondre", "engage", "proforma", "terrain", "chaud", "attente", "autre"];
 const HOUR = 3_600_000;
 
 /** Date du jour au Cameroun (UTC+1), AAAA-MM-JJ. */
@@ -73,7 +74,7 @@ export function isPoliteOnly(text: string | null | undefined) {
 export type RelanceCard = RelanceRow & { group: RelanceGroup; overdue: boolean; clicked: boolean; waiting: boolean; priority: number };
 
 /** Priorité de repli (0 à 100) tant que l'IA n'a pas donné la sienne : selon le groupe de la carte. */
-const FALLBACK_PRIORITY: Record<RelanceGroup, number> = { repondre: 90, terrain: 80, engage: 70, proforma: 65, chaud: 50, attente: 15 };
+const FALLBACK_PRIORITY: Record<RelanceGroup, number> = { repondre: 90, terrain: 80, engage: 70, proforma: 65, chaud: 50, attente: 15, autre: 0 };
 
 /**
  * Priorité finale : celle de l'IA, qui a relu toute la conversation. Un prospect qui attend notre réponse ne descend
@@ -90,7 +91,11 @@ export function cardPriority(c: { group: RelanceGroup; waiting: boolean; aiPrior
   return Math.min(Math.round(p), 100);
 }
 
-export function relanceCards(rows: RelanceRow[], now: number): RelanceCard[] {
+/**
+ * `showAll` (recherche d'un prospect) : les dossiers qui n'ont rien à relancer aujourd'hui (relance future, déjà
+ * relancé aujourd'hui, perdu, déjà en commande) apparaissent aussi, dans le groupe « autre », en bas de la file.
+ */
+export function relanceCards(rows: RelanceRow[], now: number, showAll = false): RelanceCard[] {
   const today = cameroonDay(now);
   const cards: RelanceCard[] = [];
   for (const r of rows) {
@@ -103,9 +108,11 @@ export function relanceCards(rows: RelanceRow[], now: number): RelanceCard[] {
     const nurture = r.profile === "bientot" || r.profile === "projet" || r.profile === "a_ses_plans";
     const step = r.aiStep ?? (nurture ? "attente" : "accueil");
     const due = step === "terrain" || Boolean(r.aiFollowUp && r.aiFollowUp <= today);
-    if (!waiting && (step === "perdu" || contactedToday || !due)) continue;
-    if (["commande", "production", "livraison", "termine"].includes(r.leadStage) && step !== "engage" && !waiting) continue;
-    const group: RelanceGroup = waiting
+    const skip = !waiting && (step === "perdu" || contactedToday || !due || (["commande", "production", "livraison", "termine"].includes(r.leadStage) && step !== "engage"));
+    if (skip && !showAll) continue;
+    const group: RelanceGroup = skip
+      ? "autre"
+      : waiting
       ? "repondre"
       : step === "engage"
         ? "engage"
@@ -151,6 +158,7 @@ export function suggestedMessageId(c: RelanceCard): string | null {
       chaud: c.lastOut ? "accueil-relance" : "accueil",
       attente: c.profile === "bientot" ? "tiede" : "froid",
       repondre: null,
+      autre: null,
     }[c.group] ?? null
   );
 }

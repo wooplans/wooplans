@@ -99,3 +99,11 @@ test("priorité : celle de l'IA classe la file ; celui qui attend ne descend pas
   );
   assert.deepEqual(cards.map((c) => [c.code, c.priority]), [["forte", 88], ["ecrit-ia-basse", 75], ["retard", 59], ["duplex", 53], ["faible", 30]]);
 });
+
+test("recherche : les dossiers sans relance aujourd'hui apparaissent aussi, en bas, dans le groupe « autre »", () => {
+  const rows = [row({ code: "du" }), row({ code: "futur", aiFollowUp: "2026-12-30" }), row({ code: "perdu", aiStep: "perdu", aiFollowUp: null })];
+  assert.deepEqual(relanceCards(rows, now).map((c) => c.code), ["du"]);
+  const all = relanceCards(rows, now, true);
+  assert.equal(all[0].code, "du");
+  assert.deepEqual(all.map((c) => [c.code, c.group]).sort(), [["du", "chaud"], ["futur", "autre"], ["perdu", "autre"]]);
+});

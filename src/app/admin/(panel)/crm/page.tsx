@@ -5,27 +5,31 @@ import { Badge, fmtDate, PageTitle } from "@/components/admin/ui";
 import { CHANNEL_LABELS, STAGES } from "@/lib/crm";
 import { formatFcfa } from "@/lib/plans";
 import { requireAdmin } from "@/lib/auth";
+import { SearchBox, SearchNote } from "@/components/admin/SearchBox";
+import { matchesSearch, searchParam } from "@/lib/admin-search";
 
-export default async function CrmPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
+export default async function CrmPage({ searchParams }: { searchParams: Promise<{ vue?: string; q?: string }> }) {
   // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
   // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
   await requireAdmin();
-  const { vue } = await searchParams;
+  const { vue, q: rawQ } = await searchParams;
+  const q = searchParam(rawQ);
   const db = getDb();
-  const [leads, payments, dossiers] = await Promise.all([
+  const [allLeads, payments, dossiers] = await Promise.all([
     db.query.leads.findMany({ orderBy: [asc(schema.leads.nextFollowUpAt), desc(schema.leads.updatedAt)] }),
     db.query.leadPayments.findMany({ columns: { leadId: true, amount: true } }),
     db.query.chantierRequests.findMany({ columns: { leadId: true, aiPriority: true, aiNextAction: true } }),
   ]);
   // Priorité et prochaine action calculées par l'IA après relecture de la conversation (src/lib/chantier-ai.ts).
   const ai = new Map(dossiers.filter((d) => d.leadId).map((d) => [d.leadId!, d]));
+  const leads = allLeads.filter((l) => matchesSearch(q, [l.name, l.phone, l.email, l.city, l.country, l.planLabel]));
   const paid = new Map<string, number>();
   for (const p of payments) paid.set(p.leadId, (paid.get(p.leadId) ?? 0) + p.amount);
   const now = Date.now();
   const due = leads.filter(
     (l) => l.nextFollowUpAt && l.nextFollowUpAt.getTime() <= now + 86400_000 && !["termine", "perdu"].includes(l.stage),
   );
-  const showClosed = vue === "tout";
+  const showClosed = vue === "tout" || Boolean(q); // en recherche, les terminés et perdus sont inclus
   const stages = STAGES.filter((s) => showClosed || !["termine", "perdu"].includes(s.id));
 
   return (
@@ -43,7 +47,10 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
         }
       />
 
-      {due.length > 0 ? (
+      <SearchBox q={q} path="/admin/crm" placeholder="Chercher une demande : nom, numéro, email, ville, modèle…" />
+      <SearchNote q={q} count={leads.length} />
+
+      {due.length > 0 && !q ? (
         <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <p className="text-sm font-semibold text-amber-800">À relancer aujourd&apos;hui ({due.length})</p>
           <ul className="mt-2 flex flex-wrap gap-2">

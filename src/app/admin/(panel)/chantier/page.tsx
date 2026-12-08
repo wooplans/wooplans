@@ -9,6 +9,8 @@ import { HEAT_LABEL } from "@/lib/lead-heat-rules";
 import { whatsappLink } from "@/lib/site";
 import { depositReceived, markLost, postpone, rereadAll } from "./actions";
 import { requireAdmin } from "@/lib/auth";
+import { SearchBox, SearchNote } from "@/components/admin/SearchBox";
+import { matchesSearch, searchParam } from "@/lib/admin-search";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ const PILL: Record<RelanceGroup, string> = {
   terrain: "bg-primary text-white",
   chaud: "bg-orange-100 text-orange-800",
   attente: "bg-slate-200 text-slate-700",
+  autre: "bg-slate-100 text-slate-600",
 };
 const DOT: Record<RelanceGroup, string> = {
   repondre: "bg-red-600",
@@ -27,6 +30,7 @@ const DOT: Record<RelanceGroup, string> = {
   terrain: "bg-primary",
   chaud: "bg-orange-400",
   attente: "bg-slate-400",
+  autre: "bg-slate-300",
 };
 const SHORT: Record<RelanceGroup, string> = {
   repondre: "Répondre",
@@ -35,6 +39,7 @@ const SHORT: Record<RelanceGroup, string> = {
   terrain: "Proforma à faire",
   chaud: "Chaud",
   attente: "Tiède/froid",
+  autre: "Hors relance du jour",
 };
 const TYPE: Record<string, string> = { villa: "Villa", duplex: "Duplex", immeuble: "Immeuble", indecis: "Type à définir" };
 const COUNTRY: Record<string, string> = { CM: "Cameroun", CI: "Côte d'Ivoire", GN: "Guinée", SN: "Sénégal", TD: "Tchad", GA: "Gabon" };
@@ -48,12 +53,15 @@ function landText(land: string | null, details: string | null, relief: string | 
  * Onglet « Plans complets » (décisions de Tao du 25 nov. 2026) : les relances du jour, une carte par prospect, triées
  * par priorité. Un clic ouvre WhatsApp avec le message proposé par l'IA (ou sans message, pour un audio).
  */
-export default async function ChantierRelancesPage() {
+export default async function ChantierRelancesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
   // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
   await requireAdmin();
   const now = new Date();
-  const { cards, lastTexts } = await chantierRelances(now);
+  const q = searchParam((await searchParams).q);
+  // Recherche : tous les dossiers sont cherchés (même ceux sans relance aujourd'hui), pas seulement la file du jour.
+  const { cards: all, lastTexts } = await chantierRelances(now, Boolean(q));
+  const cards = all.filter((c) => matchesSearch(q, [c.name, c.code, c.phone, c.city, c.country, c.projectNote]));
   const todo = cards.filter((c) => !c.clicked);
   const counts = new Map<RelanceGroup, number>();
   for (const c of todo) counts.set(c.group, (counts.get(c.group) ?? 0) + 1);
@@ -81,6 +89,11 @@ export default async function ChantierRelancesPage() {
           ))}
         </div>
       ) : null}
+
+      <div className="mx-auto mb-3 max-w-xl">
+        <SearchBox q={q} path="/admin/chantier" placeholder="Chercher : nom, numéro, code du dossier, ville…" />
+        <SearchNote q={q} count={cards.length} />
+      </div>
 
       <div className="mx-auto max-w-xl space-y-5">
         {[ranked].map((list) => (

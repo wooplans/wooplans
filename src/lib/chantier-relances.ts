@@ -6,7 +6,7 @@ import { relanceCards, type RelanceRow } from "@/lib/chantier-relances-rules";
  * Données de l'onglet « Plans complets » : chaque dossier lié à WhatsApp, avec ses derniers messages reçus et envoyés.
  * Règles de tri et d'affichage : src/lib/chantier-relances-rules.ts.
  */
-export async function chantierRelances(now = new Date()) {
+export async function chantierRelances(now = new Date(), showAll = false) {
   const db = getDb();
   const cr = schema.chantierRequests;
   const wa = schema.waMessages;
@@ -61,7 +61,7 @@ export async function chantierRelances(now = new Date()) {
     r.lastInText = m.transcript ?? (m.type === "text" || m.type === "reaction" ? m.body ?? "" : null);
     lastTexts.set(r.id, m.transcript ? `🎤 ${m.transcript}` : m.body ? m.body : `[${m.type}]`);
   }
-  const cards = relanceCards(base as (RelanceRow & (typeof base)[number])[], now.getTime()) as ((typeof base)[number] & ReturnType<typeof relanceCards>[number])[];
+  const cards = relanceCards(base as (RelanceRow & (typeof base)[number])[], now.getTime(), showAll) as ((typeof base)[number] & ReturnType<typeof relanceCards>[number])[];
   return { cards, lastTexts };
 }
 
