@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { randomId } from "@/lib/crypto";
+import { stageLabel } from "@/lib/crm";
 import { deepseekJson } from "@/lib/conversation-ai";
 import type { ConvMessage } from "@/lib/conversation-ai-rules";
 import { CHANTIER_AI_PROMPT, LAND_PROOFS, STEP_LABEL, applyProtocol, chantierAiUserPrompt, leadStageFor, parseChantierAi, type ChantierStep } from "@/lib/chantier-ai-rules";
@@ -33,6 +34,41 @@ export async function followChantierLeads(limit = 25, now = new Date()) {
   for (let i = 0; i < rows.length; i += 5) {
     const batch = await Promise.all(
       rows.slice(i, i + 5).map((r) => followOne(r.id, now).catch((error) => (console.error("Suivi IA du dossier impossible", r.id, error), false))),
+    );
+    done += batch.filter(Boolean).length;
+  }
+  return { candidates: rows.length, done };
+}
+
+/**
+ * Relecture de fond (demande de Tao, 8 déc. 2026) : l'IA relit aussi les conversations où rien de neuf n'a été écrit,
+ * parce que le temps change la priorité (une proforma envoyée il y a 5 jours, une date promise arrivée). Les dossiers
+ * ouverts sont relus au plus tard toutes les 12 h, les tièdes et froids toutes les semaines, 10 au plus par passage,
+ * les moins récemment relus d'abord.
+ */
+export async function rereadStale(limit = 10, now = new Date(), force = false) {
+  const db = getDb();
+  const cr = schema.chantierRequests;
+  // force (bouton de la page) : on relit les plus anciens sans attendre les délais.
+  const open = force ? now.getTime() - 5 * 60_000 : now.getTime() - 12 * 3_600_000;
+  const slow = force ? now.getTime() - 5 * 60_000 : now.getTime() - 7 * 86_400_000;
+  const rows = await db
+    .select({ id: cr.id })
+    .from(cr)
+    .where(
+      and(
+        isNotNull(cr.leadId),
+        isNotNull(cr.phone),
+        sql`coalesce(${cr.aiStep}, '') != 'perdu'`,
+        sql`coalesce(${cr.aiUpdatedAt}, 0) < case when ${cr.profile} in ('pret') or ${cr.aiStep} in ('terrain', 'proforma', 'engage') then ${open} else ${slow} end`,
+      ),
+    )
+    .orderBy(sql`coalesce(${cr.aiUpdatedAt}, 0)`)
+    .limit(limit);
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 5) {
+    const batch = await Promise.all(
+      rows.slice(i, i + 5).map((r) => followOne(r.id, now).catch((error) => (console.error("Relecture IA impossible", r.id, error), false))),
     );
     done += batch.filter(Boolean).length;
   }
@@ -90,12 +126,15 @@ export async function followOne(requestId: string, now = new Date()): Promise<bo
       aiFollowUp: ai.followUp,
       aiLostReason: ai.lostReason || null,
       aiAwaiting: ai.awaitingReply ? 1 : 0,
+      aiHeat: ai.heat,
+      aiPriority: ai.priority,
+      aiPriorityReason: ai.priorityReason || null,
       aiUpdatedAt: now,
     })
     .where(eq(schema.chantierRequests.id, req.id));
 
-  // Tièdes et froids en attente : l'étape CRM ne bouge pas (ils restent en « Demande »).
-  const stage = (ai.nurture ? lead.stage : leadStageFor(ai.step, lead.stage)) as typeof lead.stage;
+  // La colonne du CRM suit l'engagement du prospect (froid → brûlant), puis le devis et la commande.
+  const stage = leadStageFor(ai.step, lead.stage, ai.heat) as typeof lead.stage;
   await db
     .update(schema.leads)
     .set({
@@ -106,6 +145,15 @@ export async function followOne(requestId: string, now = new Date()): Promise<bo
     })
     .where(eq(schema.leads.id, lead.id));
 
+  if (stage !== lead.stage) {
+    await db.insert(schema.leadActivities).values({
+      id: randomId(),
+      leadId: lead.id,
+      kind: "stage",
+      body: `IA : ${stageLabel(lead.stage)} → ${stageLabel(stage)}. ${ai.priorityReason}`.trim(),
+      author: "ia",
+    });
+  }
   if (ai.step !== req.aiStep) {
     const terrain = land !== "aucun" ? ` Terrain : ${land}${ai.landDetails ? ` (${ai.landDetails})` : ""}.` : "";
     await db.insert(schema.leadActivities).values({

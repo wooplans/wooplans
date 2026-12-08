@@ -10,8 +10,10 @@ import { randomId } from "@/lib/crypto";
 import { leadFollowUpEmail, sendEmail } from "@/lib/email";
 
 const STAGE_LABELS: Record<LeadStage, string> = {
-  demande: "Demande",
-  qualification: "Qualification",
+  froid: "Froid",
+  tiede: "Tiède",
+  chaud: "Chaud",
+  brulant: "Brûlant",
   devis: "Devis",
   commande: "Commande",
   production: "Production",
@@ -59,7 +61,7 @@ export async function createLead(form: FormData) {
     country: str(form, "country"),
     planLabel: str(form, "planLabel"),
     channel,
-    stage: "demande",
+    stage: "tiede",
     projectDetails: str(form, "projectDetails") ?? "",
     memberId: member?.id ?? null,
     catalogueCredit: 0, // plans complets à prix fixe, sans déduction (8 nov. 2026)

@@ -35,7 +35,15 @@ export type ChantierAiResult = {
   lostReason: string;
   /** Le dernier message du prospect attend-il une réponse de Tao ? */
   awaitingReply: boolean;
+  /** Niveau d'engagement du prospect (colonnes du CRM). */
+  heat: Heat;
+  /** Priorité de la relance, 0 à 100 (100 = à faire en premier), et sa raison. */
+  priority: number;
+  priorityReason: string;
 };
+
+export const HEATS = ["froid", "tiede", "chaud", "brulant"] as const;
+export type Heat = (typeof HEATS)[number];
 
 export const CHANTIER_AI_PROMPT = `Tu aides Tao, fondateur de WooPlans (Yaoundé, Cameroun), à suivre sur WhatsApp les prospects qui veulent des plans complets pour construire.
 Offre : plans complets d'une villa 200 000 FCFA, d'un duplex 300 000 FCFA (remise possible jusqu'à 50 000 FCFA), immeuble à négocier avec Tao ; livrés en 7 jours ouvrables ; avance de 39 000 FCFA à la commande, déduite du prix, qui ouvre le Catalogue Premium et un groupe WhatsApp du projet. Paiement Orange Money.
@@ -48,7 +56,7 @@ Protocole de Tao :
 
 On te donne le dossier (réponses au formulaire), puis la conversation entre Tao (« WooPlans ») et le prospect (« Client »), et la liste des modèles de messages.
 Réponds uniquement par un objet JSON :
-{"step":"accueil|terrain|proforma|attente|engage|perdu","land":"aucun|dimensions|dossier","land_details":"...","relief":"plat|pente|inconnu","summary":"...","next_action":"...","message_id":"...","follow_up":"AAAA-MM-JJ ou null","lost_reason":"...","awaiting_reply":true|false}
+{"step":"accueil|terrain|proforma|attente|engage|perdu","land":"aucun|dimensions|dossier","land_details":"...","relief":"plat|pente|inconnu","summary":"...","next_action":"...","message_id":"...","follow_up":"AAAA-MM-JJ ou null","lost_reason":"...","awaiting_reply":true|false,"heat":"froid|tiede|chaud|brulant","priority":0-100,"priority_reason":"..."}
 - step :
   accueil = on attend encore le dossier technique ou les dimensions ;
   terrain = le dossier ou les dimensions ont été donnés, la proforma n'est pas encore partie ;
@@ -64,6 +72,13 @@ Réponds uniquement par un objet JSON :
 - message_id : l'identifiant du modèle de message le plus utile à envoyer maintenant, choisi dans la liste ; null si aucun ne convient.
 - follow_up : date de la prochaine relance. Si le prospect a donné une date ou un délai, utilise-la (« lundi » = le prochain lundi après la date du jour). Sinon : accueil = lendemain du dernier message de Tao resté sans réponse ; proforma = 1, puis 3, puis 7 jours après l'envoi ; terrain = aujourd'hui (proforma à envoyer) ; engage = 2 jours ; perdu = null.
 - awaiting_reply : juge d'après toute la conversation. true si le dernier message du prospect appelle une suite de Tao (question, information ou document envoyé, accord à une proposition : un « ok » qui répond « oui » à « je vous prépare la proforma ? » appelle une suite) ; false s'il ne fait que clore poliment un échange terminé (« merci », « ok, à lundi », « bonne journée », un pouce) ou si le dernier message vient de Tao.
+- heat : niveau d'ENGAGEMENT du prospect, d'après tout ce qu'il a dit et fait, pas seulement son profil :
+  brulant = prêt à payer : il pose des questions de prix, d'avance ou de paiement, a donné son terrain et attend la proforma, ou vient de répondre avec enthousiasme ;
+  chaud = a un terrain et veut démarrer vite, échange activement, envoie ses dimensions ou son dossier ;
+  tiede = intéressé mais hésite, répond rarement, demande du temps, ou chantier dans 6 mois à 3 ans ;
+  froid = pas de terrain, ne répond plus depuis plusieurs relances, réponses vagues, ou hors cible.
+- priority : urgence d'agir AUJOURD'HUI, de 0 à 100. Plus haut : le prospect attend une réponse (surtout s'il attend depuis longtemps) ; il est brûlant ; une proforma attend l'avance depuis plusieurs jours ; une date promise est arrivée ou dépassée ; un duplex ou un immeuble vaut plus qu'une villa. Plus bas : relance déjà faite récemment sans réponse ; prospect tiède ou froid ; date de relance lointaine. Réponds 0 si perdu.
+- priority_reason : la raison de la priorité en une courte phrase (« attend notre réponse depuis 2 jours », « proforma envoyée il y a 5 jours »).
 - lost_reason : seulement si step = perdu (ex. « pas de terrain », « veut une estimation seulement »), vide sinon.
 N'invente rien qui ne soit pas dans le dossier ou la conversation. Les notes vocales transcrites peuvent contenir des erreurs ou des bruits hors sujet : ignore ce qui ne concerne pas le projet.`;
 
@@ -140,19 +155,27 @@ export function parseChantierAi(raw: string | null | undefined, messageIds: stri
     followUp,
     lostReason: step === "perdu" ? text(d.lost_reason, 160) : "",
     awaitingReply: d.awaiting_reply !== false && String(d.awaiting_reply).toLowerCase() !== "false",
+    heat: oneOf(HEATS, d.heat, step === "terrain" ? "brulant" : step === "perdu" ? "froid" : step === "attente" ? "tiede" : "chaud"),
+    priority: step === "perdu" ? 0 : Math.min(Math.max(Math.round(Number(d.priority)) || 0, 0), 100),
+    priorityReason: text(d.priority_reason, 160),
   };
 }
 
 const ADVANCED = ["commande", "production", "livraison", "termine"];
 
 /**
- * Étape CRM d'après l'étape du protocole. L'IA ne fait jamais reculer une fiche déjà en commande ou au-delà (Tao gère
- * la production et la livraison), et « en attente » garde l'étape actuelle.
+ * Colonne CRM d'après l'étape du protocole et le niveau d'engagement. L'IA ne fait jamais reculer une fiche déjà en
+ * commande ou au-delà (Tao gère la production et la livraison). Proforma envoyée = « devis », avance payée = « commande » ;
+ * avant cela, la colonne est le niveau d'engagement (froid, tiède, chaud, brûlant). « Terrain connu, proforma à
+ * envoyer » est au moins brûlant.
  */
-export function leadStageFor(step: ChantierStep, current: string): string {
+export function leadStageFor(step: ChantierStep, current: string, heat: Heat = "tiede"): string {
   if (ADVANCED.includes(current)) return current;
-  if (step === "attente") return current === "demande" ? "qualification" : current;
-  return { accueil: "qualification", terrain: "qualification", proforma: "devis", engage: "commande", perdu: "perdu" }[step];
+  if (step === "perdu") return "perdu";
+  if (step === "engage") return "commande";
+  if (step === "proforma") return "devis";
+  if (step === "terrain") return "brulant";
+  return heat;
 }
 
 /**
@@ -164,12 +187,19 @@ export function applyProtocol(ai: ChantierAiResult, profile: string, now: Date, 
   // Une question du prospect attend toujours une réponse, et un prospect qui pose encore des questions n'est pas perdu.
   if (lastClientText && lastClientText.includes("?")) {
     ai = { ...ai, awaitingReply: true };
-    if (ai.step === "perdu") ai = { ...ai, step: profile === "pret" ? "accueil" : "attente", lostReason: "" };
+    if (ai.step === "perdu") ai = { ...ai, step: profile === "pret" ? "accueil" : "attente", lostReason: "", priority: Math.max(ai.priority, 60), heat: ai.heat === "froid" ? "tiede" : ai.heat };
   }
   const nurture = (profile === "bientot" || profile === "projet") && (ai.step === "accueil" || ai.step === "attente");
   if (!nurture) return { ...ai, nurture: false };
+  // Tiède (chantier dans 1 à 3 ans) ou froid (pas de terrain) tant qu'il ne parle pas ; s'il écrit et attend une réponse,
+  // la colonne suit son engagement (au plus « chaud ») et la priorité reste celle de l'IA.
+  const base: Heat = profile === "bientot" ? "tiede" : "froid";
+  const talking = ai.awaitingReply;
+  const heat = talking && HEATS.indexOf(ai.heat) > HEATS.indexOf(base) ? (ai.heat === "brulant" ? "chaud" : ai.heat) : base;
   return {
     ...ai,
+    heat,
+    priority: talking ? ai.priority : Math.min(ai.priority, 15),
     step: "attente",
     followUp: new Date(now.getTime() + 60 * 86_400_000).toISOString().slice(0, 10),
     messageId: profile === "bientot" ? "tiede" : "froid",

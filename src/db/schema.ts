@@ -424,9 +424,15 @@ export const emailOptouts = sqliteTable(
 
 /* ─────────────────────────── CRM plans complets ─────────────────────────── */
 
+/**
+ * Colonnes du CRM : d'abord le niveau d'engagement du prospect (froid → brûlant, décision de Tao du 8 déc. 2026,
+ * à la place de « Demande » et « Qualification »), puis le devis et la commande.
+ */
 export const LEAD_STAGES = [
-  "demande",
-  "qualification",
+  "froid",
+  "tiede",
+  "chaud",
+  "brulant",
   "devis",
   "commande",
   "production",
@@ -451,7 +457,7 @@ export const leads = sqliteTable(
     channel: text("channel", { enum: ["site", "whatsapp", "telephone", "facebook", "bouche_a_oreille", "autre"] })
       .notNull()
       .default("site"),
-    stage: text("stage", { enum: LEAD_STAGES }).notNull().default("demande"),
+    stage: text("stage", { enum: LEAD_STAGES }).notNull().default("tiede"),
     projectDetails: text("project_details").notNull().default(""),
     landDetails: text("land_details").notNull().default(""),
     budget: integer("budget"),
@@ -678,6 +684,11 @@ export const chantierRequests = sqliteTable(
     aiUpdatedAt: integer("ai_updated_at", { mode: "timestamp_ms" }),
     /** 1 si le dernier message du prospect attend une réponse de Tao, 0 si c'est une simple politesse (« merci », « ok ») */
     aiAwaiting: integer("ai_awaiting"),
+    /** Niveau d'engagement vu par l'IA : froid, tiede, chaud, brulant */
+    aiHeat: text("ai_heat"),
+    /** Priorité de la relance, de 0 à 100 (100 = à faire en premier), et sa raison en une phrase */
+    aiPriority: integer("ai_priority"),
+    aiPriorityReason: text("ai_priority_reason"),
     /** Dernier clic sur la carte de relance (onglet Plans complets) */
     relanceClickedAt: integer("relance_clicked_at", { mode: "timestamp_ms" }),
     createdAt: createdAt(),

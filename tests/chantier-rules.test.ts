@@ -27,7 +27,7 @@ test("questions conditionnelles : pas de chambres pour un immeuble, pas de relie
 test("chaud : terrain + démarrage sous 6 mois, nouveaux prix et avance", () => {
   const p = chantierProfile(base);
   assert.equal(p.profile, "pret");
-  assert.equal(p.stage, "qualification");
+  assert.equal(p.stage, "chaud");
   assert.match(p.offer, /dossier technique/);
   assert.match(p.offer, /duplex : 300 000 FCFA/);
   assert.match(p.offer, /39 000 FCFA, déduite/);

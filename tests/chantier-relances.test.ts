@@ -7,7 +7,7 @@ const H = 3_600_000;
 const row = (o: Partial<RelanceRow>): RelanceRow => ({
   id: o.code ?? "x", code: "C-V3-AP-0001", name: "Paul", profile: "pret", houseType: "villa", bedrooms: "3", start: "asap",
   aiStep: "accueil", aiFollowUp: "2026-11-25", aiMessageId: "accueil-relance", aiUpdatedAt: now - 5 * H, clickedAt: null,
-  lastIn: now - 20 * H, lastOut: now - 19 * H, leadStage: "qualification", ...o,
+  lastIn: now - 20 * H, lastOut: now - 19 * H, leadStage: "chaud", ...o,
 });
 
 test("jour au Cameroun", () => {
@@ -84,4 +84,18 @@ test("politesse : « merci », « ok », 👍 n'attendent pas de réponse ; une 
   assert.equal(relanceCards([okOui], now)[0].group, "repondre");
   const question = row({ code: "q", lastIn: now - H, lastOut: now - 2 * H, lastInText: "Vous êtes où ?", aiFollowUp: "2026-11-30" });
   assert.equal(relanceCards([question], now)[0].group, "repondre");
+});
+
+test("priorité : celle de l'IA classe la file ; celui qui attend ne descend pas sous 75 ; retard et duplex ajoutent des points", () => {
+  const cards = relanceCards(
+    [
+      row({ code: "faible", aiPriority: 30 }),
+      row({ code: "forte", aiPriority: 88, aiHeat: "brulant" }),
+      row({ code: "ecrit-ia-basse", aiPriority: 20, lastIn: now - H, lastOut: now - 2 * H, aiFollowUp: "2026-12-30" }),
+      row({ code: "retard", aiPriority: 50, aiFollowUp: "2026-11-22" }),
+      row({ code: "duplex", aiPriority: 50, houseType: "duplex" }),
+    ],
+    now,
+  );
+  assert.deepEqual(cards.map((c) => [c.code, c.priority]), [["forte", 88], ["ecrit-ia-basse", 75], ["retard", 59], ["duplex", 53], ["faible", 30]]);
 });

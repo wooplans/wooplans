@@ -1,21 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Boutons d'une carte de l'onglet « Plans complets » (pensés pour le pouce) : WhatsApp avec le message proposé par
  * l'IA, WhatsApp sans message (audio, réponse libre) et la proforma en PDF à télécharger puis envoyer. Un clic sur
- * WhatsApp est noté en arrière-plan : la carte passe en grisé jusqu'à ce que le message parte.
+ * WhatsApp est noté en arrière-plan, et la carte s'efface de l'écran 3 secondes après (8 déc. 2026) : au retour de
+ * WhatsApp elle n'est plus là. Si le message n'est finalement pas parti, elle reviendra grisée en bas de la pile au
+ * prochain chargement de la page, et remontera au bout de 2 heures.
  */
 export function ChantierCardButtons({ id, withText, withoutText, proformaUrl }: { id: string; withText: string | null; withoutText: string; proformaUrl: string | null }) {
   const [clicked, setClicked] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const record = () => {
     setClicked(true);
+    // La carte (l'élément <article> qui contient ces boutons) se replie en fondu puis disparaît.
+    const card = root.current?.closest("article");
+    if (card) {
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        card.style.transition = "opacity 0.4s, max-height 0.4s, margin 0.4s";
+        card.style.maxHeight = `${card.offsetHeight}px`;
+        card.style.overflow = "hidden";
+        requestAnimationFrame(() => {
+          card.style.opacity = "0";
+          card.style.maxHeight = "0";
+          card.style.marginTop = "0";
+          card.style.borderWidth = "0";
+        });
+        setTimeout(() => (card.style.display = "none"), 450);
+      }, 3000);
+    }
     fetch(`/admin/chantier/clic?id=${encodeURIComponent(id)}`, { method: "POST", keepalive: true, cache: "no-store" }).catch(() => undefined);
   };
   const second = "flex min-h-12 items-center justify-center gap-1.5 rounded-xl border-2 px-3 text-[15px] font-semibold active:scale-[0.98]";
   return (
-    <div className="mt-4 space-y-2">
+    <div ref={root} className="mt-4 space-y-2">
       <a
         href={withText ?? withoutText}
         target="_blank"

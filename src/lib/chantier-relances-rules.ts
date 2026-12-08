@@ -3,8 +3,9 @@
  * 25 nov. 2026). Règles pures, testées dans tests/chantier-relances.test.ts.
  *
  * Une carte apparaît quand le prospect a écrit et attend une réponse, ou quand sa date de relance est arrivée (sauf si
- * Tao lui a déjà écrit aujourd'hui). Ordre : a écrit, engagé, proforma, terrain connu, chaud, puis tièdes et froids ;
- * dans chaque groupe, les retards d'abord, puis duplex et immeuble avant villa, « au plus tôt » avant « 6 mois ».
+ * Tao lui a déjà écrit aujourd'hui). Ordre (8 déc. 2026) : priorité de 0 à 100 donnée par l'IA après relecture de toute
+ * la conversation (cardPriority) ; à priorité égale, groupe (a écrit, engagé, proforma, terrain connu, chaud, tièdes et
+ * froids), retards, duplex et immeuble avant villa, « au plus tôt » avant « 6 mois ».
  * Après un clic, la carte passe en grisé en bas de la pile ; elle disparaît dès que le message ou l'audio est parti, et
  * remonte au bout de 2 heures si rien n'est parti.
  */
@@ -28,6 +29,10 @@ export type RelanceRow = {
   /** Avis de l'IA sur le dernier message du prospect (1 attend une réponse, 0 politesse), et ce message. */
   aiAwaiting?: number | null;
   lastInText?: string | null;
+  /** Niveau d'engagement, priorité (0 à 100) et raison, donnés par l'IA à sa dernière lecture. */
+  aiHeat?: string | null;
+  aiPriority?: number | null;
+  aiPriorityReason?: string | null;
 };
 
 export type RelanceGroup = "repondre" | "engage" | "proforma" | "terrain" | "chaud" | "attente";
@@ -65,7 +70,25 @@ export function isPoliteOnly(text: string | null | undefined) {
   return polite.test(t);
 }
 
-export type RelanceCard = RelanceRow & { group: RelanceGroup; overdue: boolean; clicked: boolean; waiting: boolean };
+export type RelanceCard = RelanceRow & { group: RelanceGroup; overdue: boolean; clicked: boolean; waiting: boolean; priority: number };
+
+/** Priorité de repli (0 à 100) tant que l'IA n'a pas donné la sienne : selon le groupe de la carte. */
+const FALLBACK_PRIORITY: Record<RelanceGroup, number> = { repondre: 90, terrain: 80, engage: 70, proforma: 65, chaud: 50, attente: 15 };
+
+/**
+ * Priorité finale : celle de l'IA, qui a relu toute la conversation. Un prospect qui attend notre réponse ne descend
+ * jamais sous 75 ; un retard de relance ajoute quelques points (3 par jour, 10 au plus) ; duplex et immeuble +3.
+ */
+export function cardPriority(c: { group: RelanceGroup; waiting: boolean; aiPriority?: number | null; aiFollowUp: string | null; houseType: string }, today: string) {
+  let p = c.aiPriority ?? FALLBACK_PRIORITY[c.group];
+  if (c.waiting) p = Math.max(p, 75);
+  if (c.aiFollowUp && c.aiFollowUp < today) {
+    const days = Math.round((Date.parse(today) - Date.parse(c.aiFollowUp)) / 86_400_000);
+    p += Math.min(days * 3, 10);
+  }
+  if (c.houseType === "duplex" || c.houseType === "immeuble") p += 3;
+  return Math.min(Math.round(p), 100);
+}
 
 export function relanceCards(rows: RelanceRow[], now: number): RelanceCard[] {
   const today = cameroonDay(now);
@@ -94,13 +117,14 @@ export function relanceCards(rows: RelanceRow[], now: number): RelanceCard[] {
               ? "attente"
               : "chaud";
     const clicked = Boolean(r.clickedAt && now - r.clickedAt < 2 * HOUR && (!r.lastOut || r.lastOut < r.clickedAt));
-    cards.push({ ...r, group, overdue: Boolean(r.aiFollowUp && r.aiFollowUp < today), clicked, waiting });
+    cards.push({ ...r, group, overdue: Boolean(r.aiFollowUp && r.aiFollowUp < today), clicked, waiting, priority: cardPriority({ group, waiting, aiPriority: r.aiPriority, aiFollowUp: r.aiFollowUp, houseType: r.houseType }, today) });
   }
   const typeRank = (t: string) => (t === "duplex" || t === "immeuble" ? 0 : t === "villa" ? 1 : 2);
   const startRank = (s: string) => (s === "asap" ? 0 : s === "6mois" ? 1 : 2);
   return cards.sort(
     (a, b) =>
       Number(a.clicked) - Number(b.clicked) ||
+      b.priority - a.priority ||
       ORDER.indexOf(a.group) - ORDER.indexOf(b.group) ||
       (a.waiting && b.waiting ? (a.lastIn ?? 0) - (b.lastIn ?? 0) : 0) ||
       Number(b.overdue) - Number(a.overdue) ||

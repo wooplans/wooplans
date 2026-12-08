@@ -5,8 +5,9 @@ import { STEP_LABEL, type ChantierStep } from "@/lib/chantier-ai-rules";
 import { chantierRelances } from "@/lib/chantier-relances";
 import { GROUP_LABEL, ago, cameroonDay, suggestedMessageId, type RelanceGroup } from "@/lib/chantier-relances-rules";
 import { adModelCode, chantierMessages } from "@/lib/chantier-rules";
+import { HEAT_LABEL } from "@/lib/lead-heat-rules";
 import { whatsappLink } from "@/lib/site";
-import { depositReceived, markLost, postpone } from "./actions";
+import { depositReceived, markLost, postpone, rereadAll } from "./actions";
 import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -57,36 +58,35 @@ export default async function ChantierRelancesPage() {
   const counts = new Map<RelanceGroup, number>();
   for (const c of todo) counts.set(c.group, (counts.get(c.group) ?? 0) + 1);
   const tomorrow = cameroonDay(now.getTime() + 86_400_000);
-  // Par groupe, dans l'ordre de priorité ; les cartes déjà ouvertes à la fin de leur groupe.
-  const groups: [RelanceGroup, typeof cards][] = [];
-  for (const c of [...todo, ...cards.filter((x) => x.clicked)]) {
-    const found = groups.find(([g]) => g === c.group);
-    if (found) found[1].push(c);
-    else groups.push([c.group, [c]]);
-  }
+  // Une seule file, par priorité décroissante (déjà triée) ; les cartes déjà ouvertes en bas.
+  const ranked = [...todo, ...cards.filter((x) => x.clicked)];
 
   return (
     <>
-      <PageTitle title="Plans complets" subtitle={todo.length ? `${todo.length} relance${todo.length > 1 ? "s" : ""} à faire, la plus urgente en haut` : "Aucune relance à faire pour l'instant 🎉"} />
+      <PageTitle
+        title="Plans complets"
+        subtitle={todo.length ? `${todo.length} relance${todo.length > 1 ? "s" : ""} à faire, classées par priorité : la plus urgente en haut` : "Aucune relance à faire pour l'instant 🎉"}
+        actions={
+          <form action={rereadAll}>
+            <button className="btn-ghost py-2" title="L'IA relit les conversations et recalcule les priorités">🔄 Relire les conversations</button>
+          </form>
+        }
+      />
       {counts.size ? (
         <div className="-mx-4 -mt-2 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 text-xs md:mx-0 md:flex-wrap md:px-0">
           {[...counts].map(([g, n]) => (
-            <a key={g} href={`#g-${g}`} className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${PILL[g]}`}>
+            <span key={g} className={`shrink-0 rounded-full px-3 py-1.5 font-semibold ${PILL[g]}`}>
               {n} · {SHORT[g]}
-            </a>
+            </span>
           ))}
         </div>
       ) : null}
 
       <div className="mx-auto max-w-xl space-y-5">
-        {groups.map(([g, list]) => (
-          <section key={g} id={`g-${g}`} className="scroll-mt-16">
-            <h2 className="mb-2 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-muted">
-              <span className={`h-2.5 w-2.5 rounded-full ${DOT[g]}`} aria-hidden />
-              {GROUP_LABEL[g]} · {list.length}
-            </h2>
+        {[ranked].map((list) => (
+          <section key="file">
             <div className="space-y-3">
-              {list.map((c) => {
+              {list.map((c, rank) => {
                 const digits = (c.phone || "").replace(/\D/g, "");
                 const messages = chantierMessages({ name: c.name, code: c.code, type: c.houseType, model: adModelCode(c.utmContent), city: c.city, start: c.start });
                 const mid = suggestedMessageId(c);
@@ -106,7 +106,10 @@ export default async function ChantierRelancesPage() {
                     <div className={`h-1 ${DOT[c.group]}`} aria-hidden />
                     <div className="p-4">
                       <header className="flex items-start justify-between gap-2">
-                        <h3 className="min-w-0 truncate text-[17px] font-bold leading-tight">{c.name}</h3>
+                        <h3 className="min-w-0 truncate text-[17px] font-bold leading-tight">
+                          <span className="mr-1.5 text-muted">#{rank + 1}</span>
+                          {c.name}
+                        </h3>
                         {c.clicked ? (
                           <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">Ouvert</span>
                         ) : c.overdue ? (
@@ -117,6 +120,13 @@ export default async function ChantierRelancesPage() {
                         📍 {place || "Ville inconnue"} · 🏠 {house}
                         {model ? ` · pub ${model}` : ""}
                       </p>
+
+                      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] font-semibold">
+                        <span className={`rounded-full px-2 py-0.5 ${PILL[c.group]}`}>{GROUP_LABEL[c.group]}</span>
+                        {c.aiHeat && c.aiHeat in HEAT_LABEL ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{HEAT_LABEL[c.aiHeat as keyof typeof HEAT_LABEL]}</span> : null}
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">priorité {c.priority}/100</span>
+                      </p>
+                      {c.aiPriorityReason ? <p className="mt-1 text-[13px] text-foreground/70">⏱ {c.aiPriorityReason}</p> : null}
 
                       <div className="mt-3 space-y-1.5 text-[14px] leading-snug">
                         <p>{landText(c.aiLand, c.aiLandDetails, c.aiRelief)}</p>

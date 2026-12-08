@@ -12,10 +12,13 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
   await requireAdmin();
   const { vue } = await searchParams;
   const db = getDb();
-  const [leads, payments] = await Promise.all([
+  const [leads, payments, dossiers] = await Promise.all([
     db.query.leads.findMany({ orderBy: [asc(schema.leads.nextFollowUpAt), desc(schema.leads.updatedAt)] }),
     db.query.leadPayments.findMany({ columns: { leadId: true, amount: true } }),
+    db.query.chantierRequests.findMany({ columns: { leadId: true, aiPriority: true, aiNextAction: true } }),
   ]);
+  // Priorité et prochaine action calculées par l'IA après relecture de la conversation (src/lib/chantier-ai.ts).
+  const ai = new Map(dossiers.filter((d) => d.leadId).map((d) => [d.leadId!, d]));
   const paid = new Map<string, number>();
   for (const p of payments) paid.set(p.leadId, (paid.get(p.leadId) ?? 0) + p.amount);
   const now = Date.now();
@@ -29,7 +32,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
     <>
       <PageTitle
         title="CRM plans complets"
-        subtitle="Demande → qualification → devis → commande → production → livraison"
+        subtitle="Froid → tiède → chaud → brûlant (engagement du prospect), puis devis → commande → production → livraison"
         actions={
           <>
             <Link href={showClosed ? "/admin/crm" : "/admin/crm?vue=tout"} className="btn-ghost py-2">
@@ -57,7 +60,8 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
 
       <div className="flex gap-4 overflow-x-auto pb-4">
         {stages.map((stage) => {
-          const items = leads.filter((l) => l.stage === stage.id);
+          // Dans chaque colonne, la priorité de l'IA d'abord.
+          const items = leads.filter((l) => l.stage === stage.id).sort((a, b) => (ai.get(b.id)?.aiPriority ?? -1) - (ai.get(a.id)?.aiPriority ?? -1));
           const value = items.reduce((s, l) => s + (l.agreedPrice ?? 0), 0);
           return (
             <section key={stage.id} className="w-72 shrink-0 rounded-2xl bg-outline/40 p-3">
@@ -70,7 +74,9 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                   <Link key={l.id} href={`/admin/crm/${l.id}`} className="card block p-3 hover:border-primary">
                     <p className="font-medium">{l.name}</p>
                     <p className="text-xs text-muted">{l.planLabel || "Modèle non choisi"} · {CHANNEL_LABELS[l.channel]}</p>
+                    {ai.get(l.id)?.aiNextAction ? <p className="mt-1 line-clamp-2 text-xs text-primary">👉 {ai.get(l.id)!.aiNextAction}</p> : null}
                     <div className="mt-2 flex flex-wrap gap-1">
+                      {ai.get(l.id)?.aiPriority != null ? <Badge tone="neutral">Priorité {ai.get(l.id)!.aiPriority}</Badge> : null}
                       {l.agreedPrice ? <Badge tone="info">{formatFcfa(l.agreedPrice)}</Badge> : null}
                       {paid.get(l.id) ? <Badge tone="good">Payé {formatFcfa(paid.get(l.id))}</Badge> : null}
                       {l.nextFollowUpAt ? (

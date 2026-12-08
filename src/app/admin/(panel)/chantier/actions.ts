@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { CHANTIER_DEPOSIT } from "@/lib/chantier-rules";
 import { randomId } from "@/lib/crypto";
+import { rereadStale } from "@/lib/chantier-ai";
 
 const ADVANCED = ["commande", "production", "livraison", "termine"];
 
@@ -58,3 +59,14 @@ export async function depositReceived(id: string) {
   revalidatePath("/admin/chantier");
 }
 
+
+/**
+ * Bouton « Relire toutes les conversations » : l'IA relit tout de suite les dossiers ouverts les moins récemment lus
+ * (15 à la fois) et recalcule leur priorité, leur niveau d'engagement et le message conseillé.
+ */
+export async function rereadAll() {
+  await requireAdmin();
+  await rereadStale(15, new Date(), true);
+  revalidatePath("/admin/chantier");
+  revalidatePath("/admin/crm");
+}

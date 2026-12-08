@@ -11,7 +11,7 @@ test("réponse valide : étape, terrain, relance, message", () => {
     ids,
     now,
   );
-  assert.deepEqual(r, { step: "attente", land: "dimensions", landDetails: "20 × 15 m", relief: "plat", summary: "En voyage.", nextAction: "Relancer vendredi.", messageId: "pas-de-dossier", followUp: "2026-11-28", lostReason: "", awaitingReply: true });
+  assert.deepEqual(r, { step: "attente", land: "dimensions", landDetails: "20 × 15 m", relief: "plat", summary: "En voyage.", nextAction: "Relancer vendredi.", messageId: "pas-de-dossier", followUp: "2026-11-28", lostReason: "", awaitingReply: true, heat: "tiede", priority: 0, priorityReason: "" });
 });
 
 test("bornes et valeurs inconnues", () => {
@@ -26,13 +26,35 @@ test("bornes et valeurs inconnues", () => {
   assert.equal(parseChantierAi('{"step":"accueil","awaiting_reply":false}', ids, now)!.awaitingReply, false);
 });
 
-test("étape CRM : jamais de recul après commande, attente garde l'étape", () => {
-  assert.equal(leadStageFor("proforma", "qualification"), "devis");
+test("colonne CRM : engagement avant le devis, jamais de recul après commande", () => {
+  assert.equal(leadStageFor("proforma", "chaud"), "devis");
   assert.equal(leadStageFor("engage", "devis"), "commande");
   assert.equal(leadStageFor("perdu", "production"), "production");
-  assert.equal(leadStageFor("attente", "devis"), "devis");
-  assert.equal(leadStageFor("attente", "demande"), "qualification");
-  assert.equal(leadStageFor("accueil", "perdu"), "qualification");
+  assert.equal(leadStageFor("attente", "devis", "tiede"), "tiede");
+  assert.equal(leadStageFor("terrain", "tiede", "chaud"), "brulant");
+  assert.equal(leadStageFor("accueil", "perdu", "chaud"), "chaud");
+  assert.equal(leadStageFor("accueil", "tiede", "froid"), "froid");
+});
+
+test("IA : niveau d'engagement et priorité lus, bornés, par défaut selon l'étape", () => {
+  const r = parseChantierAi('{"step":"accueil","heat":"brûlant","priority":140,"priority_reason":"attend depuis 2 jours"}', ids, now)!;
+  assert.equal(r.heat, "brulant");
+  assert.equal(r.priority, 100);
+  assert.equal(r.priorityReason, "attend depuis 2 jours");
+  assert.equal(parseChantierAi('{"step":"terrain"}', ids, now)!.heat, "brulant");
+  assert.equal(parseChantierAi('{"step":"attente"}', ids, now)!.heat, "tiede");
+  assert.equal(parseChantierAi('{"step":"perdu","priority":80}', ids, now)!.priority, 0);
+});
+
+test("tiède/froid selon le profil, sauf s'il écrit : la colonne suit son engagement (au plus chaud)", () => {
+  const base = parseChantierAi('{"step":"accueil","heat":"brulant","priority":90,"awaiting_reply":false}', ids, now)!;
+  const silent = applyProtocol(base, "bientot", now);
+  assert.equal(silent.heat, "tiede");
+  assert.equal(silent.priority, 15);
+  assert.equal(applyProtocol(base, "projet", now).heat, "froid");
+  const talking = applyProtocol({ ...base, awaitingReply: true }, "bientot", now);
+  assert.equal(talking.heat, "chaud");
+  assert.equal(talking.priority, 90);
 });
 
 test("prompt : date du jour avec le jour de la semaine, conversation lisible", () => {
