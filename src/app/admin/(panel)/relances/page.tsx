@@ -94,7 +94,7 @@ function Card({ item, models, now }: { item: RelanceItem; models: number; now: D
             {item.country || "—"} · achat {ago(item.boughtAt, now)} · +{item.phone.replace(/\D/g, "")}
           </p>
           {item.step >= 1 && item.reservedUntil ? (
-            <p className="text-xs text-muted">Prix réservé jusqu&apos;au {deadlineLabel(item.reservedUntil)}</p>
+            <p className="text-xs text-muted">Promo flash jusqu&apos;au {deadlineLabel(item.reservedUntil)}</p>
           ) : null}
         </div>
         <Badge tone={item.offer === "extrait" ? "good" : "info"}>{item.offer === "extrait" ? "Extrait" : "Guide"}</Badge>

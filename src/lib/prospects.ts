@@ -4,7 +4,7 @@ import { offreById, relanceDiscount } from "@/lib/offres";
 import { catalogueProductIds } from "@/lib/chariow";
 import { randomId } from "@/lib/crypto";
 import { etape1RelanceEmail, extraitSequenceEmail, giftReminderEmail, guideRelanceEmail, guideSequenceEmail, offreRelanceEmail, prospectEmail, sendEmail, welcomeEmail } from "@/lib/email";
-import { EXTRAIT_DELAYS_HOURS, EXTRAIT_PROJECT_STEP, extraitKindForStep, GUIDE, GUIDE_CTA_ID, GUIDE_DELAYS_HOURS, GUIDE_PATH, GUIDE_RELANCE_DELAYS_HOURS, guideKindForStep, guideProductId, guideRelanceKindForStep } from "@/lib/guide";
+import { EXTRAIT_DELAYS_HOURS, EXTRAIT_FLASH_STEP, EXTRAIT_PROJECT_STEP, extraitKindForStep, GUIDE, GUIDE_CTA_ID, GUIDE_DELAYS_HOURS, GUIDE_PATH, GUIDE_RELANCE_DELAYS_HOURS, guideKindForStep, guideProductId, guideRelanceKindForStep } from "@/lib/guide";
 import { getEnv, siteUrl } from "@/lib/env";
 import { EXTRAIT_MODELS, EXTRAIT_SUITE_PATH, LEAD_CTA_IDS, leadProductIds } from "@/lib/lead-offers";
 import { normalizeEmail } from "@/lib/members";
@@ -29,7 +29,7 @@ import {
 } from "@/lib/prospect-sequence";
 import { getSetting, setSetting } from "@/lib/settings";
 import { cataloguePrice, catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice, whatsappLink } from "@/lib/site";
-import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
+import { deadlineLabel, reservedOpen, reservedStart, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { endsText } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 import { etape1AnchorPrice, etape1Bonus, etape1Price } from "@/lib/etapes";
@@ -569,15 +569,29 @@ export async function runProspectSequence(now = new Date()) {
     if (p.sequenceKind === "extrait") {
       const kind = extraitKindForStep(step);
       const until = p.sequenceStartedAt ? reservedUntil(p.sequenceStartedAt, p.offerReopenUntil, 7) : null;
-      const active = until && until.getTime() > now.getTime() ? until : null;
-      // Prix réservé terminé : plus de rappel d'offre, on passe directement au formulaire « Mon projet ».
+      // Promo flash (Tao, 8 déc. 2026) : un seul jour, J7 ; « active » seulement pendant ce jour (ou une réouverture).
+      const open = Boolean(p.sequenceStartedAt && reservedOpen(p.sequenceStartedAt, p.offerReopenUntil, 7, now));
+      const active = open && until && until.getTime() > now.getTime() ? until : null;
+      // Plus de rappel d'offre hors promo flash : avant elle, on attend l'email de la promo (J7) ; après, le formulaire « Mon projet ».
       if (!active && (kind === "rappel" || kind === "dernier")) {
-        const next = stepDueAt(p.sequenceStartedAt!, EXTRAIT_PROJECT_STEP, delays);
-        await db
-          .update(schema.prospects)
-          .set({ sequenceStep: EXTRAIT_PROJECT_STEP, nextEmailAt: next ? new Date(Math.max(next.getTime(), now.getTime())) : null, updatedAt: now })
-          .where(eq(schema.prospects.id, p.id));
-        continue;
+        const target = until && until.getTime() > now.getTime() ? EXTRAIT_FLASH_STEP : EXTRAIT_PROJECT_STEP;
+        const next = target > step ? stepDueAt(p.sequenceStartedAt!, target, delays) : null;
+        if (target > step) {
+          await db
+            .update(schema.prospects)
+            .set({ sequenceStep: target, nextEmailAt: next ? new Date(Math.max(next.getTime(), now.getTime())) : null, updatedAt: now })
+            .where(eq(schema.prospects.id, p.id));
+          continue;
+        }
+        // Email de la promo flash arrivé avant son jour (décalage d'horaire) : on le repousse au début de la promo.
+        if (p.sequenceStartedAt && until) {
+          const start = reservedStart(p.sequenceStartedAt, 7);
+          await db
+            .update(schema.prospects)
+            .set({ nextEmailAt: new Date(Math.max(start.getTime(), now.getTime() + 3_600_000)), updatedAt: now })
+            .where(eq(schema.prospects.id, p.id));
+          continue;
+        }
       }
       const lead = await guideIntent(p.email);
       const unsubscribe = await unsubscribeUrl(p.email, "prospects");

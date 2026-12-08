@@ -234,7 +234,7 @@ export function GuideThanks(props: {
               <p className="text-white/85">
                 Prix public : {props.cataloguePrice} ·{" "}
                 <strong className="text-white">
-                  Votre prix réservé : {props.reservedPrice} jusqu&apos;au {data.reserved.label}
+                  Promo flash : {props.reservedPrice} jusqu&apos;au {data.reserved.label}
                 </strong>{" "}
                 · paiement unique · version numérique (espace en ligne + fiches PDF)
               </p>

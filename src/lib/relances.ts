@@ -18,7 +18,7 @@ import { extraitActivityByEmail } from "@/lib/extrait-web";
 import { videoActivityByProspect } from "@/lib/videos";
 import { linkOrphanMessages } from "@/lib/conversation-ai";
 import { inChunks } from "@/lib/sql-chunks";
-import { catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice } from "@/lib/site";
+import { catalogueReservedPrice, catalogueStrikePrice } from "@/lib/site";
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { currentStep, endsText, greeting, offerMessagesOver, relanceDueAt, RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
 import { waNumber } from "@/lib/whatsapp-rules";
@@ -29,13 +29,15 @@ const HOUR = 3_600_000;
 
 export const RELANCE_STEPS = [
   { title: "Message 1 · Livraison", when: "dès l'achat", file: "Le PDF" },
-  { title: "Message 2 · Vidéo + offre", when: "J1", file: null },
-  { title: "Message 3 · Rappel de l'offre", when: "J4", file: null },
-  { title: "Message 4 · Dernier jour", when: "J7 au matin", file: null },
-  { title: "Message 5 · Dernières heures", when: "J7 vers 20 h", file: null },
+  { title: "Message 2 · Vidéo", when: "J1", file: null },
+  { title: "Message 3 · Promo flash", when: "J7 au matin", file: null },
+  { title: "Message 4 · Fin de la promo", when: "J7 vers 18 h", file: null },
 ] as const;
 
-export type RelanceStep = 0 | 1 | 2 | 3 | 4;
+/** Identifiants des liens personnels de chaque message (/r/<fiche>.<id>). */
+const STEP_LINK = ["j0", "j1", "flash", "flashs"] as const;
+
+export type RelanceStep = 0 | 1 | 2 | 3;
 
 export type RelanceItem = {
   id: string;
@@ -115,7 +117,8 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
     const until = reservedUntil(boughtAt, r.offerReopenUntil, 7);
     // Étape calée sur la date de fin de promo de la personne (leads arrivés avant les 5 messages : on avance).
     const step = Math.min(currentStep(r.waStep, boughtAt, until, now), RELANCE_STEP_COUNT) as RelanceStep;
-    const dueAt = step >= 3 && until ? new Date(Math.min(relanceDueAt(boughtAt, step).getTime(), until.getTime() - (step === 3 ? 86_400_000 : 5 * 3_600_000))) : relanceDueAt(boughtAt, step);
+    // Promo flash rouverte à la main : les messages 3 et 4 suivent la nouvelle date de fin.
+    const dueAt = step >= 2 && until ? new Date(Math.min(relanceDueAt(boughtAt, step).getTime(), until.getTime() - (step === 2 ? 86_400_000 : 7 * 3_600_000))) : relanceDueAt(boughtAt, step);
     return {
       id: r.id,
       name: r.name,
@@ -239,44 +242,31 @@ export function relanceMessage(
   const who = salutation(item.name, item.civilite === undefined ? guessCivilite(item.name) : item.civilite);
   const extrait = item.offer === "extrait";
   const models = modelsCount || GUIDE.announcedModels;
+  // Lien personnel : reconnaît la personne sur la page (son prix pendant la promo flash), suivi des clics.
+  const link = siteUrl(`/r/${item.id}.${STEP_LINK[item.step] ?? "flash"}`);
+  // Messages courts et directs (Tao, 8 déc. 2026) : faciles à envoyer à la main.
   if (item.step === 0) {
-    // Modèle de Tao (19 nov.) : le PDF est joint à la main dans WhatsApp, pas de lien.
+    // Le PDF est joint à la main dans WhatsApp.
     const merci = who ? `Merci ${who} pour votre achat 🙏` : "Merci pour votre achat 🙏";
     return extrait
-      ? `${merci}\n\nVoici votre *Extrait du Catalogue Premium* (${EXTRAIT_MODELS} maisons avec leur plan de distribution et leur devis poste par poste)${item.intentId ? `\n\n📱 Aussi en ligne, sur votre téléphone : ${siteUrl(`/mon-extrait/${item.intentId}`)}` : ""}`
-      : `${merci}\n\nVoici votre *Guide WooPlans des maisons* (${models} villas et duplex avec leur budget de construction)`;
+      ? `${merci}\n\nVoici votre *Extrait du Catalogue Premium* : consultez les ${EXTRAIT_MODELS} plans de maison, avec leur devis.${item.intentId ? `\n\n📱 Aussi en ligne : ${siteUrl(`/mon-extrait/${item.intentId}`)}` : ""}\n\nEt si vous avez besoin d'autres plans pour votre inspiration, vous pouvez débloquer les ${models} plans du Catalogue Premium : ${link}`
+      : `${merci}\n\nVoici votre *Guide WooPlans des maisons* : consultez nos ${models} villas et duplex avec leur budget.\n\nEt si vous avez besoin des plans et des devis pour votre inspiration, vous pouvez les débloquer avec le Catalogue Premium : ${link}`;
   }
   const salut = greeting(item.country, now);
   const hello = who ? `${salut} ${who} 👋` : `${salut} 👋`;
-  const reserved = `*${formatFcfa(catalogueReservedPrice())}*`;
-  // Prix barré : le prix public s'il est plus haut que le prix réservé, sinon l'ancien prix (39 000). « rises » : le prix
-  // monte vraiment après la date ; sinon on ne l'annonce pas (plus de « 29 000 au lieu de 29 000 », erreur vue le 8 déc.).
+  const flash = `*${formatFcfa(catalogueReservedPrice())}*`;
   const publicPrice = formatFcfa(catalogueStrikePrice());
-  const rises = catalogueReservedIsDiscount();
-  const until = item.reservedUntil;
-  const label = until ? deadlineLabel(until) : null;
-  // Lien personnel : reconnaît la personne sur la page (son prix et son compte à rebours), suivi des clics.
-  const link = siteUrl(`/r/${item.id}.${["", "j1", "j4", "j7", "j7s"][item.step]}`);
   if (item.step === 1) {
-    const intro = extrait
-      ? `Vous avez vu les ${EXTRAIT_MODELS} maisons de votre extrait. Le Catalogue Premium vous donne les ${Math.max(models - EXTRAIT_MODELS, 0)} autres, au même format : plan de distribution coté et devis poste par poste pour chaque maison.`
-      : `Dans votre guide, vous avez vu nos ${models} villas et duplex. Le Catalogue Premium vous donne, pour chacune, le plan de distribution coté et le devis poste par poste.`;
-    // Lien de la page vidéo (à la place de la pièce jointe) : la vidéo puis l'offre, suivi des lectures.
-    return `${hello}\n\n${intro}\n\n🎁 *Votre prix réservé* : ${reserved} au lieu de ${publicPrice}${label ? `, jusqu'au ${label}` : ""}.\n\n🎥 ${extrait ? "Regardez cette vidéo (45 s)" : "Regardez la vidéo du catalogue"} : ${link}`;
+    return extrait
+      ? `${hello}\n\nVous avez pu consulter vos ${EXTRAIT_MODELS} plans ? 🏠\n\nEn 45 secondes, voici ce que contient le Catalogue Premium : ${link}`
+      : `${hello}\n\nVous avez pu consulter votre guide ? 🏠\n\nEn vidéo, voici ce que contient le Catalogue Premium : ${link}`;
   }
   if (item.step === 2) {
-    return `${hello}\n\nPetit rappel : votre prix réservé pour le Catalogue Premium, ${reserved} au lieu de ${publicPrice}, est valable jusqu'au ${label}.\n\nCe que vous débloquez :\n✅ les ${models} villas et duplex\n✅ le plan coté de chaque niveau\n✅ le devis poste par poste, de la fondation aux finitions\n✅ les nouveaux modèles, inclus\n\nPaiement unique par Mobile Money, accès tout de suite.\n\n👉 ${link}`;
+    return `${hello}\n\n⚡ *Promo flash, aujourd'hui seulement* : le Catalogue Premium à ${flash} au lieu de ${publicPrice}.\n\nLes ${models} plans de maison avec leur devis, accès tout de suite.\n\n👉 ${link}`;
   }
-  const ends = until && label ? endsText(until, label, now) : "bientôt";
-  if (item.step === 3) {
-    return rises
-      ? `${hello}\n\n⏳ C'est le dernier jour : votre prix réservé de ${reserved} pour le Catalogue Premium se termine ${ends}. Ensuite, ce sera ${publicPrice}.\n\n👉 ${link}`
-      : `${hello}\n\nDernier rappel : le Catalogue Premium est à ${reserved} au lieu de ${publicPrice}, paiement unique, accès tout de suite.\n\nUne question avant de vous décider ? Répondez simplement à ce message.\n\n👉 ${link}`;
-  }
-  // Message 5 (idée de Tao) : court, sans lien ni image ; la réponse ouvre la conversation.
-  return rises
-    ? `⏳ ${who ? `${who}, votre` : "Votre"} prix réservé de ${reserved} se termine ${ends}. Après, ce sera ${publicPrice}.\n\nVous voulez en profiter ? Répondez *OUI* et je vous envoie le lien tout de suite 👇`
-    : `${who ? `${who}, vous` : "Vous"} voulez le Catalogue Premium à ${reserved} au lieu de ${publicPrice} ?\n\nRépondez *OUI* et je vous envoie le lien tout de suite 👇`;
+  const until = item.reservedUntil;
+  const ends = until ? endsText(until, deadlineLabel(until), now) : "ce soir à minuit";
+  return `⏳ ${who ? `${who}, la` : "La"} promo flash à ${flash} se termine ${ends}.\n\n👉 ${link}`;
 }
 
 /** Fichier à joindre à la main dans WhatsApp (Tao le télécharge une fois sur son téléphone). */
@@ -287,7 +277,7 @@ export function relanceAttachment(item: Pick<RelanceItem, "offer" | "intentId" |
       url: item.intentId ? `/api/guide/${item.intentId}` : null,
     };
   }
-  // Messages 3 à 5 : texte seul.
+  // Messages 2 à 4 : texte seul.
   return null;
 }
 

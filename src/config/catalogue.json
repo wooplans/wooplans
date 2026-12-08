@@ -2,8 +2,9 @@
   "price": 29000,
   "productId": "prd_uso1ketx",
   "reserved": {
-    "price": 29000,
-    "productId": "prd_uso1ketx",
+    "_note": "Promo flash des acheteurs de l'extrait et du guide (Tao, 8 déc. 2026) : un seul jour, J<days>, produit CP 19K.",
+    "price": 19000,
+    "productId": "prd_ytnf02e2",
     "days": 7
   },
   "promo": {

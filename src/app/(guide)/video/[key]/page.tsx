@@ -63,7 +63,7 @@ export default async function VideoPageRoute({ params }: { params: Promise<{ key
         ) : null}
 
         <div className="mt-6 rounded-2xl bg-white p-5 text-foreground">
-          <p className="text-xs font-bold uppercase tracking-wide text-secondary">{reserved ? "⚡ Votre prix réservé" : "Catalogue Premium"}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-secondary">{offer.tier === "reserved" ? "⚡ Promo flash, aujourd&apos;hui seulement" : reserved ? "⚡ Promo spéciale" : "Catalogue Premium"}</p>
           <p className="mt-1 font-semibold">Les plans cotés et les devis de nos 100 villas et duplex</p>
           <p className="mt-2 flex flex-wrap items-end gap-x-3">
             <span className="text-3xl font-bold text-primary">{formatFcfa(offer.price)}</span>

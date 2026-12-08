@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activePromo, chooseOffer, deadlineLabel, offerProductIds, productForCountry, reservedDeadline, reservedUntil, type CatalogueConfig } from "../src/lib/catalogue-offer-rules.ts";
+import { activePromo, chooseOffer, deadlineLabel, offerProductIds, productForCountry, reservedDeadline, reservedOpen, reservedStart, reservedUntil, type CatalogueConfig } from "../src/lib/catalogue-offer-rules.ts";
 import { currentStep, endsText, greeting, offerMessagesOver, relanceDueAt } from "../src/lib/relance-schedule.ts";
 
 const cfg: CatalogueConfig = {
@@ -37,43 +37,52 @@ test("offre choisie : promo datée, sinon réservé en cours, sinon public", () 
   assert.deepEqual(offerProductIds(cfg), ["prd_pub", "prd_res", "prd_promo"]);
 });
 
-test("5 relances WhatsApp calées sur l'achat (J0, J1, J4, J7 matin, J7 soir)", () => {
+test("promo flash : un seul jour, J7 de minuit à minuit (UTC), ou pendant une réouverture", () => {
+  const bought = new Date("2026-11-22T15:30:00Z");
+  assert.equal(reservedStart(bought).toISOString(), "2026-11-29T00:00:00.000Z");
+  assert.equal(reservedOpen(bought, null, 7, new Date("2026-11-23T10:00:00Z")), false);
+  assert.equal(reservedOpen(bought, null, 7, new Date("2026-11-28T23:59:00Z")), false);
+  assert.equal(reservedOpen(bought, null, 7, new Date("2026-11-29T00:00:00Z")), true);
+  assert.equal(reservedOpen(bought, null, 7, new Date("2026-11-29T23:59:00Z")), true);
+  assert.equal(reservedOpen(bought, null, 7, new Date("2026-11-30T00:00:00Z")), false);
+  // Réouverture manuelle de 24 h, après la promo.
+  assert.equal(reservedOpen(bought, new Date("2026-12-02T10:00:00Z"), 7, new Date("2026-12-01T12:00:00Z")), true);
+  assert.equal(reservedOpen(null, null, 7, new Date("2026-11-29T12:00:00Z")), false);
+});
+
+test("4 messages WhatsApp (J0, J1, promo flash J7 matin et soir)", () => {
   const bought = new Date("2026-11-22T15:30:00Z");
   assert.deepEqual(
-    [0, 1, 2, 3, 4, 5].map((s) => relanceDueAt(bought, s).toISOString()),
+    [0, 1, 2, 3, 4].map((s) => relanceDueAt(bought, s).toISOString()),
     [
       "2026-11-22T15:30:00.000Z",
       "2026-11-23T15:30:00.000Z",
-      "2026-11-26T08:00:00.000Z",
       "2026-11-29T00:00:00.000Z",
-      "2026-11-29T19:00:00.000Z",
+      "2026-11-29T17:00:00.000Z",
       "2026-11-30T00:00:00.000Z",
     ],
   );
   const until = reservedDeadline(bought);
   assert.equal(offerMessagesOver(1, null), false);
   assert.equal(offerMessagesOver(2, until, new Date("2026-11-29T20:00:00Z")), false);
-  assert.equal(offerMessagesOver(2, until, new Date("2026-11-30T00:00:00Z")), true);
+  assert.equal(offerMessagesOver(3, until, new Date("2026-11-30T00:00:00Z")), true);
   assert.equal(endsText(until, deadlineLabel(until), new Date("2026-11-29T19:00:00Z")), "ce soir à minuit");
   assert.equal(endsText(until, deadlineLabel(until), new Date("2026-11-28T19:00:00Z")), "le dimanche 29 novembre à minuit");
 });
 
-test("leads arrivés avant les 5 messages : avancés à l'étape de leur date de fin", () => {
-  const bought = new Date("2026-11-16T10:00:00Z"); // fin : lundi 23 novembre à minuit (début du 24)
+test("étape avancée au jour de la promo flash", () => {
+  const bought = new Date("2026-11-16T10:00:00Z"); // promo : lundi 23 novembre
   const until = reservedDeadline(bought);
-  // Message 2 envoyé (waStep 2), on est le 23 au matin : dernier jour (message 4 = étape 3).
-  assert.equal(currentStep(2, bought, until, new Date("2026-11-23T00:40:00Z")), 3);
-  assert.equal(currentStep(1, bought, until, new Date("2026-11-23T08:00:00Z")), 3);
-  // 23 à 20 h : message 5 (étape 4) ; après minuit : séquence finie (5).
-  assert.equal(currentStep(2, bought, until, new Date("2026-11-23T19:30:00Z")), 4);
-  assert.equal(currentStep(3, bought, until, new Date("2026-11-24T00:10:00Z")), 5);
-  // J2 : rien à avancer ; J5 : rappel (étape 2) ; livraison jamais sautée.
+  // J2 à J6 : on reste après la vidéo (étape 1 si elle n'est pas envoyée, 2 = attente de la promo).
   assert.equal(currentStep(1, bought, until, new Date("2026-11-18T09:00:00Z")), 1);
-  assert.equal(currentStep(1, bought, until, new Date("2026-11-21T09:00:00Z")), 2);
+  assert.equal(currentStep(2, bought, until, new Date("2026-11-21T09:00:00Z")), 2);
+  // Jour de la promo : message 3 dès minuit, même si la vidéo n'est pas partie.
+  assert.equal(currentStep(1, bought, until, new Date("2026-11-23T00:40:00Z")), 2);
+  // 17 h : message 4 ; après minuit : séquence finie (4).
+  assert.equal(currentStep(2, bought, until, new Date("2026-11-23T17:30:00Z")), 3);
+  assert.equal(currentStep(3, bought, until, new Date("2026-11-24T00:10:00Z")), 4);
+  // Livraison jamais sautée.
   assert.equal(currentStep(0, bought, until, new Date("2026-11-23T09:00:00Z")), 0);
-  // Offre rouverte 24 h : la fin suit la réouverture.
-  const reopen = new Date("2026-11-25T15:00:00Z");
-  assert.equal(currentStep(4, bought, reopen, new Date("2026-11-25T08:00:00Z")), 4);
 });
 
 test("Bonjour / Bonsoir à partir de 16 h, heure du pays", () => {
