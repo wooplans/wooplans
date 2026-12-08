@@ -941,6 +941,10 @@ export function extraitSequenceEmail(p: {
   /** Prix public (« 39 000 FCFA ») et prix réservé (« 29 000 FCFA »). */
   publicPrice: string;
   reservedPrice: string;
+  /** Prix barré à côté du prix réservé (le prix public, ou l'ancien prix 39 000 quand les deux sont égaux). Défaut : publicPrice. */
+  strikePrice?: string;
+  /** Le prix monte-t-il vraiment après la date ? false : ni « au lieu de » le même prix, ni « ensuite, ce sera ». Défaut : true. */
+  priceRises?: boolean;
   /** « dimanche 29 novembre à minuit » ; null si le prix réservé est terminé (prix public seul). */
   until: string | null;
   /** « ce soir à minuit » le dernier jour, sinon « le … ». */
@@ -952,9 +956,13 @@ export function extraitSequenceEmail(p: {
   const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
   const helloText = p.name ? `Bonjour ${p.name},` : "Bonjour,";
   const others = Math.max(p.models - p.extraitModels, 0);
-  const priceLine = p.until
-    ? `Prix public : ${p.publicPrice}. Votre prix réservé : ${p.reservedPrice}, jusqu'au ${p.until}. Paiement unique, accès à vie.`
-    : `Catalogue Premium : ${p.publicPrice}, paiement unique, accès à vie.`;
+  const strike = p.strikePrice ?? p.publicPrice;
+  const rises = p.priceRises ?? true;
+  const priceLine = !rises
+    ? `Catalogue Premium : ${p.reservedPrice} au lieu de ${strike}, paiement unique, accès à vie.`
+    : p.until
+      ? `Prix public : ${p.publicPrice}. Votre prix réservé : ${p.reservedPrice}, jusqu'au ${p.until}. Paiement unique, accès à vie.`
+      : `Catalogue Premium : ${p.publicPrice}, paiement unique, accès à vie.`;
   const contents = [
     `Les ${p.models} villas et duplex, avec leur rendu 3D`,
     "Le plan de distribution coté de chaque niveau",
@@ -973,7 +981,7 @@ export function extraitSequenceEmail(p: {
         `Votre extrait vous a montré ${p.extraitModels} maisons avec leur plan de distribution et leur devis poste par poste.`,
         `Le Catalogue Premium contient nos ${p.models} villas et duplex, toutes au même format.`,
         p.until
-          ? `Comme acheteur de l'extrait, votre prix est réservé : ${p.reservedPrice} au lieu de ${p.publicPrice}, jusqu'au ${p.until}.`
+          ? `Comme acheteur de l'extrait, votre prix est réservé : ${p.reservedPrice} au lieu de ${strike}, jusqu'au ${p.until}.`
           : `Le catalogue complet est à ${p.publicPrice}, paiement unique.`,
       ];
       if (!p.downloaded && p.downloadUrl) paragraphs.push(`Vous n'avez pas encore ouvert votre extrait ? Le voici : ${p.downloadUrl}`);
@@ -982,7 +990,7 @@ export function extraitSequenceEmail(p: {
       subject = p.until ? `Votre prix réservé, jusqu'au ${p.until}` : "Ce que contient le Catalogue Premium";
       paragraphs = [
         p.until
-          ? `Petit rappel : votre prix réservé pour le Catalogue Premium, ${p.reservedPrice} au lieu de ${p.publicPrice}, est valable jusqu'au ${p.until}.`
+          ? `Petit rappel : votre prix réservé pour le Catalogue Premium, ${p.reservedPrice} au lieu de ${strike}, est valable jusqu'au ${p.until}.`
           : `Le Catalogue Premium est à ${p.publicPrice}, paiement unique.`,
         "Ce que vous débloquez :",
       ];
@@ -990,12 +998,14 @@ export function extraitSequenceEmail(p: {
       cta = { href: p.catalogueUrl, label: "Obtenir le Catalogue Premium" };
       break;
     case "dernier":
-      subject = "Dernier jour pour votre prix réservé";
+      subject = rises ? "Dernier jour pour votre prix réservé" : "Dernier rappel : le Catalogue Premium";
       paragraphs = [
-        `Votre prix réservé de ${p.reservedPrice} pour le Catalogue Premium se termine ${p.ends ?? `le ${p.until}`}. Ensuite, ce sera le prix public : ${p.publicPrice}.`,
+        rises
+          ? `Votre prix réservé de ${p.reservedPrice} pour le Catalogue Premium se termine ${p.ends ?? `le ${p.until}`}. Ensuite, ce sera le prix public : ${p.publicPrice}.`
+          : `Dernier rappel : le Catalogue Premium est à ${p.reservedPrice} au lieu de ${strike}. Une question avant de vous décider ? Répondez simplement à cet email.`,
         "Accès tout de suite après le paiement, par Mobile Money (Orange Money, MTN MoMo, Wave, Moov Money) ou carte bancaire.",
       ];
-      cta = { href: p.catalogueUrl, label: `Profiter de mon prix de ${p.reservedPrice}` };
+      cta = { href: p.catalogueUrl, label: rises ? `Profiter de mon prix de ${p.reservedPrice}` : "Obtenir le Catalogue Premium" };
       break;
     default:
       subject = "Votre projet en 4 questions";

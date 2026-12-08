@@ -18,7 +18,7 @@ import { extraitActivityByEmail } from "@/lib/extrait-web";
 import { videoActivityByProspect } from "@/lib/videos";
 import { linkOrphanMessages } from "@/lib/conversation-ai";
 import { inChunks } from "@/lib/sql-chunks";
-import { cataloguePrice, catalogueReservedPrice } from "@/lib/site";
+import { catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice } from "@/lib/site";
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
 import { currentStep, endsText, greeting, offerMessagesOver, relanceDueAt, RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
 import { waNumber } from "@/lib/whatsapp-rules";
@@ -249,7 +249,10 @@ export function relanceMessage(
   const salut = greeting(item.country, now);
   const hello = who ? `${salut} ${who} 👋` : `${salut} 👋`;
   const reserved = `*${formatFcfa(catalogueReservedPrice())}*`;
-  const publicPrice = formatFcfa(cataloguePrice());
+  // Prix barré : le prix public s'il est plus haut que le prix réservé, sinon l'ancien prix (39 000). « rises » : le prix
+  // monte vraiment après la date ; sinon on ne l'annonce pas (plus de « 29 000 au lieu de 29 000 », erreur vue le 8 déc.).
+  const publicPrice = formatFcfa(catalogueStrikePrice());
+  const rises = catalogueReservedIsDiscount();
   const until = item.reservedUntil;
   const label = until ? deadlineLabel(until) : null;
   // Lien personnel : reconnaît la personne sur la page (son prix et son compte à rebours), suivi des clics.
@@ -266,10 +269,14 @@ export function relanceMessage(
   }
   const ends = until && label ? endsText(until, label, now) : "bientôt";
   if (item.step === 3) {
-    return `${hello}\n\n⏳ C'est le dernier jour : votre prix réservé de ${reserved} pour le Catalogue Premium se termine ${ends}. Ensuite, ce sera ${publicPrice}.\n\n👉 ${link}`;
+    return rises
+      ? `${hello}\n\n⏳ C'est le dernier jour : votre prix réservé de ${reserved} pour le Catalogue Premium se termine ${ends}. Ensuite, ce sera ${publicPrice}.\n\n👉 ${link}`
+      : `${hello}\n\nDernier rappel : le Catalogue Premium est à ${reserved} au lieu de ${publicPrice}, paiement unique, accès tout de suite.\n\nUne question avant de vous décider ? Répondez simplement à ce message.\n\n👉 ${link}`;
   }
   // Message 5 (idée de Tao) : court, sans lien ni image ; la réponse ouvre la conversation.
-  return `⏳ ${who ? `${who}, votre` : "Votre"} prix réservé de ${reserved} se termine ${ends}. Après, ce sera ${publicPrice}.\n\nVous voulez en profiter ? Répondez *OUI* et je vous envoie le lien tout de suite 👇`;
+  return rises
+    ? `⏳ ${who ? `${who}, votre` : "Votre"} prix réservé de ${reserved} se termine ${ends}. Après, ce sera ${publicPrice}.\n\nVous voulez en profiter ? Répondez *OUI* et je vous envoie le lien tout de suite 👇`
+    : `${who ? `${who}, vous` : "Vous"} voulez le Catalogue Premium à ${reserved} au lieu de ${publicPrice} ?\n\nRépondez *OUI* et je vous envoie le lien tout de suite 👇`;
 }
 
 /** Fichier à joindre à la main dans WhatsApp (Tao le télécharge une fois sur son téléphone). */

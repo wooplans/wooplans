@@ -37,3 +37,16 @@ export function catalogueOfferPrices(): number[] {
 export function catalogueReservedPrice(): number {
   return catalogue.reserved.price;
 }
+
+/**
+ * Le prix réservé est-il vraiment plus bas que le prix public ? Non depuis le 28 nov. 2026 (29 000 = 29 000) : les
+ * messages ne disent alors ni « 29 000 au lieu de 29 000 » ni « ensuite, ce sera 29 000 ».
+ */
+export function catalogueReservedIsDiscount(): boolean {
+  return catalogue.reserved.price < catalogue.price;
+}
+
+/** Prix barré à côté du prix réservé : le prix public s'il est plus élevé, sinon l'ancien prix (39 000, « anchorPrice »). */
+export function catalogueStrikePrice(): number {
+  return catalogueReservedIsDiscount() ? catalogue.price : catalogue.anchorPrice;
+}
