@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import catalogue from "@/config/catalogue.json";
 import { getDb, schema } from "@/db";
-import { activePromo, chooseOffer, offerProductIds, reservedUntil, type CatalogueConfig, type Offer } from "@/lib/catalogue-offer-rules";
+import { activePromo, chooseOffer, offerProductIds, reservedOpen, reservedUntil, type CatalogueConfig, type Offer } from "@/lib/catalogue-offer-rules";
 import { leadProductIds } from "@/lib/lead-offers";
 import { normalizeEmail } from "@/lib/members";
 import { isCustomer } from "@/lib/prospects";
@@ -41,7 +41,7 @@ async function leadPurchaseAt(email: string): Promise<Date | null> {
   return sale?.occurredAt ?? null;
 }
 
-/** Date de fin du prix réservé d'un email (null : pas acheteur de l'extrait/du guide, ou déjà client du catalogue). */
+/** Date de fin de la promo flash d'un email, si elle est en cours (null : pas encore ou plus en cours, pas acheteur de l'extrait/du guide, ou déjà client du catalogue). */
 export async function reservedUntilForEmail(email: string | null | undefined): Promise<Date | null> {
   const key = normalizeEmail(email || "");
   if (!key) return null;
@@ -50,7 +50,8 @@ export async function reservedUntilForEmail(email: string | null | undefined): P
     getDb().query.prospects.findFirst({ where: eq(schema.prospects.email, key), columns: { offerReopenUntil: true, phone: true } }),
   ]);
   const until = reservedUntil(purchasedAt, prospect?.offerReopenUntil ?? null, CATALOGUE.reserved.days);
-  if (!until) return null;
+  // Promo flash : seulement le jour J7 (ou pendant une réouverture) ; avant, la personne voit le prix public.
+  if (!until || !reservedOpen(purchasedAt, prospect?.offerReopenUntil ?? null, CATALOGUE.reserved.days)) return null;
   if (await isCustomer(key, prospect?.phone)) return null;
   return until;
 }

@@ -106,12 +106,14 @@ export const GUIDE_DELAYS_HOURS = [24, 48, 96, 144, 192, 216, 240];
 export const EXTRAIT_DELAYS_HOURS = [24, 4 * 24, 7 * 24, 10 * 24];
 
 /**
- * Emails de l'extrait (22 nov. 2026), au rythme des WhatsApp : J1 l'offre (prix réservé et sa date), J4 le rappel,
- * J7 le dernier jour, puis J10 le formulaire « Mon projet » (accompagnement).
+ * Emails de l'extrait (22 nov. 2026, promo flash depuis le 8 déc.) : J1 le catalogue (prix public), J4 le rappel (sauté
+ * hors promo flash), J7 la promo flash (un seul jour), puis J10 le formulaire « Mon projet » (accompagnement).
  */
 export type ExtraitEmailKind = "offre" | "rappel" | "dernier" | "projet";
 
 export const EXTRAIT_PROJECT_STEP = 3;
+/** Email de la promo flash (J7). */
+export const EXTRAIT_FLASH_STEP = 2;
 
 export function extraitKindForStep(step: number): ExtraitEmailKind {
   const kinds = ["offre", "rappel", "dernier", "projet"] as const;

@@ -928,7 +928,7 @@ export function guideSequenceEmail(p: {
 
 /**
  * Emails de l'extrait (src/lib/guide-rules.ts, EXTRAIT_DELAYS_HOURS : J1, J4, J7, puis J10), au rythme des messages
- * WhatsApp. Prix réservé (29 000 FCFA) avec sa vraie date de fin ; une fois la date passée, plus de rappel d'offre.
+ * WhatsApp. Promo flash (19 000 FCFA) le seul jour J7 ; avant et après, prix public et plus de rappel d'offre.
  */
 export function extraitSequenceEmail(p: {
   kind: "offre" | "rappel" | "dernier" | "projet";
@@ -998,14 +998,15 @@ export function extraitSequenceEmail(p: {
       cta = { href: p.catalogueUrl, label: "Obtenir le Catalogue Premium" };
       break;
     case "dernier":
-      subject = rises ? "Dernier jour pour votre prix réservé" : "Dernier rappel : le Catalogue Premium";
+      // Promo flash d'un jour (Tao, 8 déc. 2026).
+      subject = rises ? `Promo flash : le Catalogue Premium à ${p.reservedPrice}, aujourd'hui seulement` : "Dernier rappel : le Catalogue Premium";
       paragraphs = [
         rises
-          ? `Votre prix réservé de ${p.reservedPrice} pour le Catalogue Premium se termine ${p.ends ?? `le ${p.until}`}. Ensuite, ce sera le prix public : ${p.publicPrice}.`
+          ? `Aujourd'hui seulement, le Catalogue Premium est à ${p.reservedPrice} au lieu de ${p.publicPrice} : les ${p.models} plans de maison avec leur devis. La promo se termine ${p.ends ?? `le ${p.until}`}.`
           : `Dernier rappel : le Catalogue Premium est à ${p.reservedPrice} au lieu de ${strike}. Une question avant de vous décider ? Répondez simplement à cet email.`,
         "Accès tout de suite après le paiement, par Mobile Money (Orange Money, MTN MoMo, Wave, Moov Money) ou carte bancaire.",
       ];
-      cta = { href: p.catalogueUrl, label: rises ? `Profiter de mon prix de ${p.reservedPrice}` : "Obtenir le Catalogue Premium" };
+      cta = { href: p.catalogueUrl, label: rises ? `Profiter de la promo à ${p.reservedPrice}` : "Obtenir le Catalogue Premium" };
       break;
     default:
       subject = "Votre projet en 4 questions";

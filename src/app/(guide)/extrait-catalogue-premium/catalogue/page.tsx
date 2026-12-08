@@ -34,7 +34,7 @@ function FlashBadge({ offer, className = "", buyers = "de l'extrait" }: { offer:
   if (offer.tier === "public") return null;
   return (
     <p className={`flash-badge inline-flex items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg ${className}`}>
-      <span aria-hidden>⚡</span> {offer.tier === "promo" ? "Promo spéciale" : `Prix réservé aux acheteurs ${buyers}`}
+      <span aria-hidden>⚡</span> {offer.tier === "promo" ? "Promo spéciale" : `Promo flash pour les acheteurs ${buyers}, aujourd'hui seulement`}
     </p>
   );
 }
@@ -100,7 +100,7 @@ export default async function ExtraitSuitePage({ searchParams }: { searchParams:
               <p className="text-sm text-white/80">Prix public : {formatFcfa(publicPrice)}</p>
               <p className="mt-1 flex flex-wrap items-end gap-x-3">
                 <span className="text-4xl font-bold">{formatFcfa(price)}</span>
-                <span className="pb-1 text-sm text-white/80">{offer.tier === "promo" ? "prix de la promo" : "votre prix réservé"} · paiement unique</span>
+                <span className="pb-1 text-sm text-white/80">{offer.tier === "promo" ? "prix de la promo" : "promo flash"} · paiement unique</span>
               </p>
               {offer.until ? (
                 <div className="mt-3 rounded-xl bg-white/10 p-3 text-sm">

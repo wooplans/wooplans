@@ -27,7 +27,7 @@ export function FindReservedPrice({ className = "" }: { className?: string }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={`text-sm font-semibold underline underline-offset-2 ${className}`}>
-        Vous avez acheté l&apos;extrait ou le guide ? Voir votre prix réservé
+        Vous avez acheté l&apos;extrait ou le guide ? Voir votre promo
       </button>
     );
   }
@@ -48,7 +48,7 @@ export function FindReservedPrice({ className = "" }: { className?: string }) {
         {state === "sending" ? "…" : "Vérifier"}
       </button>
       {state === "none" ? (
-        <p className="w-full text-sm opacity-90">Aucun prix réservé en cours pour cet email : le prix du catalogue est le prix public.</p>
+        <p className="w-full text-sm opacity-90">Aucune promo en cours pour cet email : le prix du catalogue est le prix public.</p>
       ) : null}
     </form>
   );

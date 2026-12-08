@@ -1,23 +1,24 @@
 /**
- * Calendrier des 5 messages WhatsApp de la phase de conversion (décision de Tao, 22 nov. 2026), calé sur la date
- * d'achat de l'extrait ou du guide (J0) et sur la fin du prix réservé (minuit UTC de J7). Règles pures, testées dans
- * tests/relance-schedule.test.ts.
- *  1. J0 : livraison ;
- *  2. J1 : la vidéo (VSL) avec l'offre ;
- *  3. J4 : rappel de l'offre, de ce qu'elle contient et de sa date ;
- *  4. J7 au matin : dernier jour ;
- *  5. J7 vers 20 h : message court, sans lien ni image (« Répondez OUI »).
+ * Calendrier des 4 messages WhatsApp (décision de Tao du 8 déc. 2026 : la décision se prend surtout le premier jour,
+ * puis une promo flash d'un jour), calé sur la date d'achat de l'extrait ou du guide (J0). Règles pures, testées dans
+ * tests/catalogue-offer.test.ts.
+ *  1. J0 : livraison, avec le lien des 100 plans ;
+ *  2. J1 : la vidéo de 45 s ;
+ *  3. jour de la promo flash (J7, src/config/catalogue.json « reserved.days »), le matin : catalogue à 19 000 aujourd'hui ;
+ *  4. le même jour vers 18 h : rappel, la promo se termine à minuit.
  */
-export const RELANCE_STEP_COUNT = 5;
+export const RELANCE_STEP_COUNT = 4;
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
+/** Jour de la promo flash après l'achat (J0 = jour de l'achat). */
+export const FLASH_DAY = 7;
 
 function dayStart(d: Date) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
-/** Moment où le message `step` (0 à 4) devient à envoyer. step 5 = fin de la séquence (minuit de J7). */
+/** Moment où le message `step` (0 à 3) devient à envoyer. step 4 = fin de la séquence (minuit du jour de la promo). */
 export function relanceDueAt(boughtAt: Date, step: number): Date {
   const j0 = dayStart(boughtAt);
   switch (step) {
@@ -26,19 +27,17 @@ export function relanceDueAt(boughtAt: Date, step: number): Date {
     case 1:
       return new Date(boughtAt.getTime() + DAY);
     case 2:
-      return new Date(j0 + 4 * DAY + 8 * HOUR);
+      // Promo flash : dès minuit du jour J (le message du matin, quelle que soit l'heure où Tao ouvre la page).
+      return new Date(j0 + FLASH_DAY * DAY);
     case 3:
-      // Dernier jour : dès minuit de J7 (le message du jour de la fin, quelle que soit l'heure où Tao ouvre la page).
-      return new Date(j0 + 7 * DAY);
-    case 4:
-      return new Date(j0 + 7 * DAY + 19 * HOUR);
+      return new Date(j0 + FLASH_DAY * DAY + 17 * HOUR);
     default:
-      return new Date(j0 + 8 * DAY);
+      return new Date(j0 + (FLASH_DAY + 1) * DAY);
   }
 }
 
 /**
- * Les messages 3 à 5 parlent du prix réservé : on ne les envoie plus une fois la date passée
+ * Les messages de la promo flash (3 et 4) ne partent plus une fois la promo terminée
  * (la personne sort de la séquence et passe à l'accompagnement).
  */
 export function offerMessagesOver(step: number, reservedUntil: Date | null, now = new Date()) {
@@ -52,23 +51,21 @@ export function endsText(until: Date, label: string, now = new Date()) {
 }
 
 /**
- * Étape à envoyer maintenant (correction du 23 nov. 2026) : on avance la personne jusqu'au message qui correspond à sa
- * date de fin de promo, même si les messages précédents n'ont pas été envoyés (leads arrivés avant les 5 messages).
- *  - message 3 (rappel) à partir de J4 ;
- *  - message 4 (dernier jour) le jour de la fin (dès minuit) ;
- *  - message 5 (dernières heures) 5 h avant la fin ;
- *  - après la fin : 5 = séquence terminée.
+ * Étape à envoyer maintenant : on avance la personne jusqu'au message qui correspond à sa date de promo, même si les
+ * messages précédents n'ont pas été envoyés.
+ *  - message 3 (promo flash, matin) le jour de la promo, dès minuit ;
+ *  - message 4 (rappel du soir) 7 h avant la fin ;
+ *  - après la fin : 4 = séquence terminée.
  * La livraison (message 1) n'est jamais sautée. `until` = vraie date de fin (réouverture de 24 h comprise).
  */
 export function currentStep(waStep: number, boughtAt: Date, until: Date | null, now = new Date()): number {
   if (waStep <= 0) return 0;
-  const end = until ?? relanceDueAt(boughtAt, 5);
+  const end = until ?? relanceDueAt(boughtAt, 4);
   const t = now.getTime();
   let due = 1;
-  if (t >= relanceDueAt(boughtAt, 2).getTime()) due = 2;
-  if (t >= end.getTime() - DAY) due = 3;
-  if (t >= end.getTime() - 5 * HOUR) due = 4;
-  if (t >= end.getTime()) due = 5;
+  if (t >= end.getTime() - DAY) due = 2;
+  if (t >= end.getTime() - 7 * HOUR) due = 3;
+  if (t >= end.getTime()) due = 4;
   return Math.max(waStep, due);
 }
 
