@@ -349,7 +349,7 @@ async function processCatalogueSale(
       planId: plan.id,
       planLabel: plan.code,
       channel: "site",
-      stage: "demande",
+      stage: "chaud",
       projectDetails: `${PLAN_PAID_NOTE} Offre ${offre!.id} : Catalogue Premium offert.`,
       catalogueCredit: 0,
       nextFollowUpAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -516,7 +516,7 @@ Contactez le client pour savoir quel modèle lui envoyer.`,
     planId: plan.id,
     planLabel: plan.code,
     channel: "site",
-    stage: "demande",
+    stage: "chaud",
     projectDetails: etape2
       ? `Étape 1 payée (plan et devis, fiche en 2 étapes). Plans complets au prix réservé : ${etape2.price.toLocaleString("fr-FR")} FCFA au lieu de ${etape2.fullPrice.toLocaleString("fr-FR")}.`
       : promoPurchase ? `${PLAN_PAID_NOTE} Acheté avec le code ${UPSELL.code} (offre aux clients).` : PLAN_PAID_NOTE,

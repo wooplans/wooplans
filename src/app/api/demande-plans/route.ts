@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     planId: plan?.id ?? null,
     planLabel,
     channel: "site",
-    stage: "demande",
+    stage: "chaud",
     projectDetails: (body.details || "").trim().slice(0, 4000),
     catalogueCredit: 0, // plans complets à prix fixe, sans déduction (8 nov. 2026)
     nextFollowUpAt: new Date(Date.now() + 24 * 60 * 60 * 1000),

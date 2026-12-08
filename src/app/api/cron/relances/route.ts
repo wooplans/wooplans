@@ -2,7 +2,7 @@ import { runAfterSale } from "@/lib/after-sale";
 import { qualifyPending, transcribePending } from "@/lib/conversation-ai";
 import { sendWaInvites } from "@/lib/wa-invite";
 import { qualifyLeadsBehavior } from "@/lib/lead-ai";
-import { followChantierLeads } from "@/lib/chantier-ai";
+import { followChantierLeads, rereadStale } from "@/lib/chantier-ai";
 import { syncLeadSales } from "@/lib/lead-sync";
 import { timingSafeEqual } from "@/lib/crypto";
 import { getEnv } from "@/lib/env";
@@ -51,6 +51,11 @@ export async function POST(request: Request) {
     console.error("Suivi IA des dossiers chantier : échec", error);
     return null;
   });
+  // Relecture de fond : les dossiers sans message neuf sont relus régulièrement (la priorité change avec le temps).
+  const reread = await rereadStale().catch((error) => {
+    console.error("Relecture IA des dossiers : échec", error);
+    return null;
+  });
   // Leads en séquence : l'IA réanalyse dès qu'ils font quelque chose (comportement + conversation).
   const aiBehavior = await qualifyLeadsBehavior().catch((error) => {
     console.error("Qualification IA (comportement) : échec", error);
@@ -65,5 +70,5 @@ export async function POST(request: Request) {
     console.error("Invitations WhatsApp : échec", error);
     return null;
   });
-  return Response.json({ ok: true, leadSync, enrolled, ...relances, whatsapp, afterSale, codes, voice, chantier, ai, aiBehavior, waInvites });
+  return Response.json({ ok: true, leadSync, enrolled, ...relances, whatsapp, afterSale, codes, voice, chantier, reread, ai, aiBehavior, waInvites });
 }

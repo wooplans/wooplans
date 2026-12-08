@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
       email: email || null,
       country: sale?.country ?? null,
       channel: "site",
-      stage: "demande",
+      stage: "chaud",
       projectDetails: `Guide des maisons acheté. ${summary}`,
       landDetails: q.terrain === "titre" ? "Terrain avec titre foncier" : "Terrain sans titre ou titre en cours",
       catalogueCredit: 0,

@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
     city: order.city,
     planLabel: PHYSICAL_LABEL,
     channel: "site",
-    stage: "demande",
+    stage: "tiede",
     projectDetails: details,
     budget: physical.price * order.quantity,
     nextFollowUpAt: new Date(Date.now() + 2 * 60 * 60 * 1000),

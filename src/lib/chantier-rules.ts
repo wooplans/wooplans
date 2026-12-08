@@ -170,8 +170,8 @@ export function fcfa(n: number) {
  *  - terrain + 1 à 3 ans : tiède, pas de suivi manuel ;
  *  - pas de terrain : froid, pas de suivi manuel.
  */
-export function chantierProfile(a: ChantierAnswers): { profile: ChantierProfile; offer: string; stage: "qualification" | "demande" } {
-  if (a.plans === "complets") return { profile: "a_ses_plans", offer: "Hors cible : il a déjà ses plans complets. Un message de clôture, Catalogue Premium seulement s'il veut comparer.", stage: "demande" };
+export function chantierProfile(a: ChantierAnswers): { profile: ChantierProfile; offer: string; stage: "chaud" | "tiede" | "froid" } {
+  if (a.plans === "complets") return { profile: "a_ses_plans", offer: "Hors cible : il a déjà ses plans complets. Un message de clôture, Catalogue Premium seulement s'il veut comparer.", stage: "froid" };
   if (a.terrain === "oui" && (a.start === "asap" || a.start === "6mois")) {
     const visit = a.relief === "pente" ? " Terrain en pente : proposer une visite de terrain (payante, prix fixé par Tao selon le lieu)." : a.relief === "nsp" ? " Relief inconnu : le demander." : "";
     return {
@@ -180,11 +180,11 @@ export function chantierProfile(a: ChantierAnswers): { profile: ChantierProfile;
         `1) Obtenir le dossier technique du terrain (photo), à défaut longueur × largeur + côté de la route.${visit} ` +
         `2) Proforma : ${planPrice(a.type)}${a.type === "immeuble" ? "" : `, remise de ${fcfa(CHANTIER_MAX_DISCOUNT)} au plus`}. ` +
         `3) Avance de ${fcfa(CHANTIER_DEPOSIT)}, déduite du prix : accès au Catalogue Premium + groupe WhatsApp du projet.`,
-      stage: "qualification",
+      stage: "chaud",
     };
   }
-  if (a.terrain === "oui") return { profile: "bientot", offer: "Pas de suivi manuel : lien du catalogue, puis relance automatique tous les 2 mois.", stage: "demande" };
-  return { profile: "projet", offer: "Pas de suivi manuel : lien du catalogue pour préparer le projet, relance automatique tous les 2 mois.", stage: "demande" };
+  if (a.terrain === "oui") return { profile: "bientot", offer: "Pas de suivi manuel : lien du catalogue, puis relance automatique tous les 2 mois.", stage: "tiede" };
+  return { profile: "projet", offer: "Pas de suivi manuel : lien du catalogue pour préparer le projet, relance automatique tous les 2 mois.", stage: "froid" };
 }
 
 /** Partie « type + chambres » du code : V4, D5, X3, I (immeuble, sans chambres). */

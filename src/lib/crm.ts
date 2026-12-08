@@ -1,8 +1,10 @@
 import type { LeadStage } from "@/db/schema";
 
 export const STAGES: { id: LeadStage; label: string }[] = [
-  { id: "demande", label: "Demande" },
-  { id: "qualification", label: "Qualification" },
+  { id: "froid", label: "❄️ Froid" },
+  { id: "tiede", label: "🌤️ Tiède" },
+  { id: "chaud", label: "🔥 Chaud" },
+  { id: "brulant", label: "🔥🔥 Brûlant" },
   { id: "devis", label: "Devis" },
   { id: "commande", label: "Commande" },
   { id: "production", label: "Production" },
@@ -10,6 +12,9 @@ export const STAGES: { id: LeadStage; label: string }[] = [
   { id: "termine", label: "Terminé" },
   { id: "perdu", label: "Perdu" },
 ];
+
+/** Colonnes d'engagement (avant le devis) : froid → brûlant. */
+export const HEAT_STAGES = ["froid", "tiede", "chaud", "brulant"] as const;
 
 export const stageLabel = (s: LeadStage) => STAGES.find((x) => x.id === s)?.label ?? s;
 
