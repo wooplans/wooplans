@@ -28,7 +28,7 @@ import { sql } from "drizzle-orm";
 const HOUR = 3_600_000;
 
 export const RELANCE_STEPS = [
-  { title: "Message 1 · Livraison", when: "dès l'achat", file: "Le PDF" },
+  { title: "Message 1 · Livraison", when: "dès l'achat", file: "Le PDF (facultatif : le lien suffit)" },
   { title: "Message 2 · Vidéo", when: "J1", file: null },
   { title: "Message 3 · Promo flash", when: "J7 au matin", file: null },
   { title: "Message 4 · Fin de la promo", when: "J7 vers 18 h", file: null },
@@ -246,11 +246,11 @@ export function relanceMessage(
   const link = siteUrl(`/r/${item.id}.${STEP_LINK[item.step] ?? "flash"}`);
   // Messages courts et directs (Tao, 8 déc. 2026) : faciles à envoyer à la main.
   if (item.step === 0) {
-    // Le PDF est joint à la main dans WhatsApp.
+    // Lien de la page en ligne (extrait ou guide) : envoi en un clic ; le PDF reste facultatif.
     const merci = who ? `Merci ${who} pour votre achat 🙏` : "Merci pour votre achat 🙏";
     return extrait
       ? `${merci}\n\nVoici votre *Extrait du Catalogue Premium* : consultez les ${EXTRAIT_MODELS} plans de maison, avec leur devis.${item.intentId ? `\n\n📱 Aussi en ligne : ${siteUrl(`/mon-extrait/${item.intentId}`)}` : ""}\n\nEt si vous avez besoin d'autres plans pour votre inspiration, vous pouvez débloquer les ${models} plans du Catalogue Premium : ${link}`
-      : `${merci}\n\nVoici votre *Guide WooPlans des maisons* : consultez nos ${models} villas et duplex avec leur budget.\n\nEt si vous avez besoin des plans et des devis pour votre inspiration, vous pouvez les débloquer avec le Catalogue Premium : ${link}`;
+      : `${merci}\n\nVoici votre *Guide WooPlans des maisons* : nos ${models} villas et duplex avec leur budget de construction.${item.intentId ? `\n\n📱 Ouvrez-le ici, sur votre téléphone : ${siteUrl(`/mon-guide/${item.intentId}`)}` : ""}\n\nEt si une maison vous plaît, son plan coté et son devis sont dans le Catalogue Premium : ${link}`;
   }
   const salut = greeting(item.country, now);
   const hello = who ? `${salut} ${who} 👋` : `${salut} 👋`;
@@ -262,11 +262,12 @@ export function relanceMessage(
       : `${hello}\n\nVous avez pu consulter votre guide ? 🏠\n\nEn vidéo, voici ce que contient le Catalogue Premium : ${link}`;
   }
   if (item.step === 2) {
-    return `${hello}\n\n⚡ *Promo flash, aujourd'hui seulement* : le Catalogue Premium à ${flash} au lieu de ${publicPrice}.\n\nLes ${models} plans de maison avec leur devis, accès tout de suite.\n\n👉 ${link}`;
+    // Tao (9 déc.) : « Promo flash » en premier, c'est ce qui s'affiche dans la liste des discussions avant l'ouverture.
+    return `⚡ *PROMO FLASH, aujourd'hui seulement* : le Catalogue Premium à ${flash} au lieu de ${publicPrice}.\n\n${hello}\n\nLes ${models} plans de maison avec leur devis, accès tout de suite.\n\n👉 ${link}`;
   }
   const until = item.reservedUntil;
   const ends = until ? endsText(until, deadlineLabel(until), now) : "ce soir à minuit";
-  return `⏳ ${who ? `${who}, la` : "La"} promo flash à ${flash} se termine ${ends}.\n\n👉 ${link}`;
+  return `⏳ *PROMO FLASH, dernières heures* : le Catalogue Premium à ${flash} au lieu de ${publicPrice}, jusqu'à ${ends === "ce soir à minuit" ? "ce soir minuit" : ends.replace(/^le /, "")}.\n\n${who ? `${who}, c'est` : "C'est"} le moment de débloquer les ${models} plans 👇\n\n👉 ${link}`;
 }
 
 /** Fichier à joindre à la main dans WhatsApp (Tao le télécharge une fois sur son téléphone). */

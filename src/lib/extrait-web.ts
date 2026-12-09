@@ -13,26 +13,41 @@ import { inChunks } from "@/lib/sql-chunks";
  */
 export const EXTRAIT_WEB_PATH = "/mon-extrait";
 
-export type ExtraitBuyer = { intentId: string; email: string | null; name: string | null; boughtAt: Date };
+export type ExtraitBuyer = { intentId: string; email: string | null; name: string | null; boughtAt: Date; kind: "extrait" | "guide" };
 
-/** Acheteur d'un lien personnel (intention payée de l'extrait), sinon null. */
-export async function extraitBuyer(id: string | null | undefined): Promise<ExtraitBuyer | null> {
+/** Guide des maisons en page web (9 déc. 2026) : /mon-guide/<achat>, mêmes pages, rien de débloqué, budgets visibles. */
+export const GUIDE_WEB_PATH = "/mon-guide";
+
+/**
+ * Acheteur d'un lien personnel (intention payée de l'extrait), sinon null. `withGuide` : accepte aussi un achat du
+ * guide (pages /mon-guide et suivi) ; jamais pour les plans et fiches PDF débloqués, réservés à l'extrait.
+ */
+export async function extraitBuyer(id: string | null | undefined, withGuide = false): Promise<ExtraitBuyer | null> {
   const key = (id || "").trim();
   if (!key || key.length > 64 || !/^[A-Za-z0-9_-]+$/.test(key)) return null;
   const db = getDb();
   const intent = await db.query.checkoutIntents.findFirst({
-    where: and(eq(schema.checkoutIntents.id, key), eq(schema.checkoutIntents.ctaId, LEAD_OFFERS.extrait.ctaId), eq(schema.checkoutIntents.status, "paid")),
-    columns: { id: true, email: true, createdAt: true },
+    where: and(
+      eq(schema.checkoutIntents.id, key),
+      inArray(schema.checkoutIntents.ctaId, withGuide ? [LEAD_OFFERS.extrait.ctaId, LEAD_OFFERS.guide.ctaId] : [LEAD_OFFERS.extrait.ctaId]),
+      eq(schema.checkoutIntents.status, "paid"),
+    ),
+    columns: { id: true, email: true, createdAt: true, ctaId: true },
   });
   if (!intent) return null;
   const prospect = intent.email
     ? await db.query.prospects.findFirst({ where: eq(schema.prospects.email, intent.email), columns: { name: true } })
     : null;
-  return { intentId: intent.id, email: intent.email, name: prospect?.name ?? null, boughtAt: intent.createdAt };
+  return { intentId: intent.id, email: intent.email, name: prospect?.name ?? null, boughtAt: intent.createdAt, kind: intent.ctaId === LEAD_OFFERS.guide.ctaId ? "guide" : "extrait" };
 }
 
-export function isUnlocked(slug: string) {
-  return EXTRAIT_SLUGS.includes(slug);
+export function isUnlocked(slug: string, kind: ExtraitBuyer["kind"] = "extrait") {
+  return kind === "extrait" && EXTRAIT_SLUGS.includes(slug);
+}
+
+/** Page personnelle de l'acheteur : /mon-extrait/<achat> ou /mon-guide/<achat>. */
+export function buyerWebPath(buyer: Pick<ExtraitBuyer, "intentId" | "kind">) {
+  return `${buyer.kind === "guide" ? GUIDE_WEB_PATH : EXTRAIT_WEB_PATH}/${buyer.intentId}`;
 }
 
 export function extraitWebUrl(intentId: string) {
