@@ -693,7 +693,7 @@ async function processGuideSale(
             // Extrait en page web (lien personnel, 23 nov. 2026).
             webUrl: siteUrl(`/mon-extrait/${intentId}`),
           })
-        : guideDeliveryEmail({ name, downloadUrl, thanksUrl, announcedModels: GUIDE.announcedModels });
+        : guideDeliveryEmail({ name, downloadUrl, thanksUrl, announcedModels: GUIDE.announcedModels, webUrl: siteUrl(`/mon-guide/${intentId}`) });
     await sendEmail({ to, ...mail, template: `${offer.key}_livraison` });
     await recordProspectEvent({
       email: to,

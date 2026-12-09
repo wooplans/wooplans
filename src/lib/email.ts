@@ -742,12 +742,14 @@ export function guideDeliveryEmail(p: {
   downloadUrl: string;
   thanksUrl: string;
   announcedModels: number;
+  /** Guide en page web (/mon-guide/<achat>, 9 déc. 2026) : bouton principal, le PDF en second. */
+  webUrl?: string | null;
 }) {
   const subject = "Votre Guide WooPlans des maisons est prêt";
   const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
   const body = `<p>${hello}</p><p>Merci pour votre achat ! Voici votre <strong>Guide WooPlans des maisons</strong> : ${p.announcedModels} villas et duplex, avec la surface, le terrain conseillé et le budget de construction de chacun.</p>
-${button(p.downloadUrl, "Télécharger mon guide (PDF)")}
-<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.</p>
+${p.webUrl ? `${button(p.webUrl, "Ouvrir mon guide")}<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Vous préférez le PDF ? <a href="${p.downloadUrl}" style="color:#0F5B59">Télécharger le guide</a>.</p>` : `${button(p.downloadUrl, "Télécharger mon guide (PDF)")}
+<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.</p>`}
 <p><strong>Pour bien commencer :</strong></p>${bulletList([
     "Allez à la tranche de budget qui correspond à votre projet.",
     "Vérifiez la surface de terrain conseillée pour chaque modèle.",
@@ -758,8 +760,8 @@ ${button(p.downloadUrl, "Télécharger mon guide (PDF)")}
   const text = [
     p.name ? `Bonjour ${p.name},` : "Bonjour,",
     `Merci pour votre achat ! Voici votre Guide WooPlans des maisons : ${p.announcedModels} villas et duplex, avec la surface, le terrain conseillé et le budget de construction de chacun.`,
-    `Télécharger : ${p.downloadUrl}`,
-    "Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.",
+    p.webUrl ? `Ouvrir mon guide : ${p.webUrl}` : `Télécharger : ${p.downloadUrl}`,
+    p.webUrl ? `Version PDF : ${p.downloadUrl}` : "Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.",
     "Pour bien commencer : allez à votre tranche de budget, vérifiez le terrain conseillé, notez vos 3 favoris.",
     `Un modèle vous plaît ? Les plans de distribution et le devis de chaque modèle sont dans le Catalogue Premium : ${p.thanksUrl}`,
     "Tao, fondateur de WooPlans",

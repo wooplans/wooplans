@@ -61,7 +61,7 @@ export async function sendWaInvites(limit = 50, now = new Date()) {
       name: p?.name,
       offer: extrait ? "extrait" : "guide",
       whatsappUrl: whatsappLink(merciWhatsappText({ product, code: orderCode(intent.id), name: p?.name }), WHATSAPP_BUSINESS_NUMBER),
-      fallbackUrl: extrait ? siteUrl(`/mon-extrait/${intent.id}`) : siteUrl(`/api/guide/${intent.id}`),
+      fallbackUrl: siteUrl(`${extrait ? "/mon-extrait" : "/mon-guide"}/${intent.id}`),
     });
     await sendEmail({ to: email, ...mail, template: WA_INVITE_TEMPLATE });
     sent++;
