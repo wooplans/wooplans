@@ -58,7 +58,8 @@ export default async function ExtraitModelPage({ params }: { params: Promise<{ i
   const lotsTotal = full.estimateLots.reduce((sum, lot) => sum + lot.amount, 0);
   const position = EXTRAIT_SLUGS.indexOf(slug);
   const next = unlocked ? EXTRAIT_SLUGS[(position + 1) % EXTRAIT_SLUGS.length] : null;
-  const budget = pub.budgetMin && pub.budgetMax ? `${formatFcfa(pub.budgetMin)} à ${formatFcfa(pub.budgetMax)}` : null;
+  const m = (v: number) => (v / 1_000_000).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  const budget = pub.budgetMin && pub.budgetMax ? `${m(pub.budgetMin)} à ${m(pub.budgetMax)} millions FCFA` : null;
 
   return (
     <div className="container-page max-w-5xl py-6 pb-28">
