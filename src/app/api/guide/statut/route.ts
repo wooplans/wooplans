@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   }
   // Message WhatsApp pré-rempli de la page merci : code de commande (rattache le numéro WhatsApp à la fiche) + nom.
   let waText: string | null = null;
-  // Prix réservé du Catalogue Premium (29 000 FCFA jusqu'à minuit de J7) : affiché sur la page merci, et ce navigateur
+  // Prix réservé du Catalogue Premium (promo flash 19 000 FCFA le jour J2) : affiché sur la page merci, et ce navigateur
   // est reconnu ensuite sur la page du catalogue (cookie wp_res = fiche prospect).
   let reserved: { until: string; label: string } | null = null;
   let prospectId: string | null = null;

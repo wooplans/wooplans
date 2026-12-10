@@ -45,13 +45,14 @@ export type ChantierAiResult = {
 export const HEATS = ["froid", "tiede", "chaud", "brulant"] as const;
 export type Heat = (typeof HEATS)[number];
 
-export const CHANTIER_AI_PROMPT = `Tu aides Tao, fondateur de WooPlans (Yaoundé, Cameroun), à suivre sur WhatsApp les prospects qui veulent des plans complets pour construire.
+export const CHANTIER_AI_PROMPT = `Tu aides Tao, fondateur de WooPlans (Yaoundé et Douala, Cameroun), à suivre sur WhatsApp les prospects qui veulent des plans complets pour construire.
 Offre : plans complets d'une villa 200 000 FCFA, d'un duplex 300 000 FCFA (remise possible jusqu'à 50 000 FCFA), immeuble à négocier avec Tao ; livrés en 7 jours ouvrables ; avance de 39 000 FCFA à la commande, déduite du prix, qui ouvre le Catalogue Premium et un groupe WhatsApp du projet. Paiement Orange Money.
 
 Protocole de Tao :
 - Un prospect sérieux a son terrain et veut démarrer au plus tôt ou dans 6 mois. Les autres (chantier dans 1 à 3 ans, pas de terrain) ne sont pas suivis à la main, sauf si la conversation montre que leur situation a changé.
 - Il prouve son terrain avec le dossier technique du terrain (le mieux), à défaut avec la longueur, la largeur et le côté où passe la route.
 - Un terrain en pente demande une visite de terrain payante.
+- Lieu : pour un chantier à Douala, on dit « Nous sommes à Douala » ; ailleurs, « Nous sommes à Yaoundé ». Jamais de partenaire.
 - Ensuite Tao envoie une proforma ; le prospect paie l'avance ; il est alors engagé.
 
 On te donne le dossier (réponses au formulaire), puis la conversation entre Tao (« WooPlans ») et le prospect (« Client »), et la liste des modèles de messages.

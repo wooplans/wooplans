@@ -1,8 +1,8 @@
 /**
  * Relances WhatsApp à la main (provisoire, tant que Meta bloque les envois par l'API) : chaque acheteur du guide
  * ou de l'extrait reçoit 5 messages (22 nov. 2026), que Tao envoie en un clic depuis /admin/relances (lien wa.me
- * pré-rempli), calés sur son achat et sur la fin de son prix réservé (29 000 FCFA jusqu'à minuit de J7) :
- * J0 livraison, J1 vidéo + offre, J4 rappel, J7 matin dernier jour, J7 20 h message court (src/lib/relance-schedule.ts).
+ * pré-rempli), calés sur son achat et sur la fin de son prix réservé (promo flash à 19 000 FCFA le jour J2) :
+ * J0 livraison, J1 vidéo, J2 matin promo flash, J2 vers 18 h fin de la promo (src/lib/relance-schedule.ts).
  * Les messages 3 à 5 ne partent plus une fois la date passée. « M. » ou « Mme » devant le nom (src/lib/civilite.ts).
  * Un acheteur du Catalogue Premium sort de la file automatiquement (rapprochement toutes les 15 min, et ici).
  */
@@ -20,7 +20,7 @@ import { linkOrphanMessages } from "@/lib/conversation-ai";
 import { inChunks } from "@/lib/sql-chunks";
 import { catalogueReservedPrice, catalogueStrikePrice } from "@/lib/site";
 import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
-import { currentStep, endsText, greeting, offerMessagesOver, relanceDueAt, RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
+import { currentStep, endsText, FLASH_DAY, greeting, offerMessagesOver, relanceDueAt, RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
 import { waNumber } from "@/lib/whatsapp-rules";
 import { leadHeat, type HeatLevel } from "@/lib/lead-heat-rules";
 import { sql } from "drizzle-orm";
@@ -30,8 +30,8 @@ const HOUR = 3_600_000;
 export const RELANCE_STEPS = [
   { title: "Message 1 · Livraison", when: "dès l'achat", file: "Le PDF (facultatif : le lien suffit)" },
   { title: "Message 2 · Vidéo", when: "J1", file: null },
-  { title: "Message 3 · Promo flash", when: "J7 au matin", file: null },
-  { title: "Message 4 · Fin de la promo", when: "J7 vers 18 h", file: null },
+  { title: "Message 3 · Promo flash", when: "J2 au matin", file: null },
+  { title: "Message 4 · Fin de la promo", when: "J2 vers 18 h", file: null },
 ] as const;
 
 /** Identifiants des liens personnels de chaque message (/r/<fiche>.<id>). */
@@ -51,7 +51,7 @@ export type RelanceItem = {
   intentId: string | null;
   step: RelanceStep;
   boughtAt: Date;
-  /** Fin du prix réservé (minuit de J7, ou réouverture de 24 h). */
+  /** Fin du prix réservé (minuit de J2, ou réouverture de 24 h). */
   reservedUntil: Date | null;
   dueAt: Date;
   due: boolean;
@@ -114,7 +114,7 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
   const items = withPhone.map((r): RelanceItem => {
     const intent = intentByEmail.get(r.email);
     const boughtAt = intent?.createdAt ?? r.lastEventAt;
-    const until = reservedUntil(boughtAt, r.offerReopenUntil, 7);
+    const until = reservedUntil(boughtAt, r.offerReopenUntil, FLASH_DAY);
     // Étape calée sur la date de fin de promo de la personne (leads arrivés avant les 5 messages : on avance).
     const step = Math.min(currentStep(r.waStep, boughtAt, until, now), RELANCE_STEP_COUNT) as RelanceStep;
     // Promo flash rouverte à la main : les messages 3 et 4 suivent la nouvelle date de fin.
@@ -226,7 +226,7 @@ export async function relanceItem(id: string) {
     offer: (intent?.ctaId === LEAD_OFFERS.extrait.ctaId ? "extrait" : "guide") as RelanceItem["offer"],
     intentId: intent?.id ?? null,
     boughtAt,
-    reservedUntil: reservedUntil(boughtAt, p.offerReopenUntil, 7),
+    reservedUntil: reservedUntil(boughtAt, p.offerReopenUntil, FLASH_DAY),
   };
 }
 
@@ -292,7 +292,7 @@ export async function recordManualSend(id: string, step: number, now = new Date(
   if (!Number.isInteger(step) || step < 0 || step >= RELANCE_STEP_COUNT) return false;
   const item = await relanceItem(id);
   if (!item) return false;
-  // Prochain message à sa date (J1, J4, J7…) ; après le 5e, classement du pipeline à la fin du prix réservé.
+  // Prochain message à sa date (J1, J2…) ; après le 5e, classement du pipeline à la fin du prix réservé.
   const next = relanceDueAt(item.boughtAt, step + 1);
   const updated = await getDb()
     .update(schema.prospects)

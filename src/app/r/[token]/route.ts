@@ -19,7 +19,7 @@ const J1_GUIDE_VIDEO = "catalogue";
  * Lien des boutons WhatsApp et des emails : /r/<prospect>.<étape> (j0, j1, flash, flashs, email, ou c<campagne>). Enregistre le clic dans le pipeline
  * puis renvoie, avec le suivi UTM, vers la page réservée aux acheteurs de l'extrait ou du guide (relances j1 et j3,
  * depuis le 20 nov.) ou vers la page du Catalogue Premium (campagnes d'offre). Un lien inconnu mène quand même au catalogue.
- * Le lien est personnel : il pose le cookie qui reconnaît l'acheteur (promo flash à son jour J7).
+ * Le lien est personnel : il pose le cookie qui reconnaît l'acheteur (promo flash à son jour J2).
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

@@ -33,7 +33,7 @@ export function catalogueOfferPrices(): number[] {
   return [catalogue.price, catalogue.reserved.price, catalogue.promo.price];
 }
 
-/** Prix réservé aux acheteurs de l'extrait ou du guide (7 jours après leur achat). */
+/** Prix réservé aux acheteurs de l'extrait ou du guide (promo flash, J2 après leur achat). */
 export function catalogueReservedPrice(): number {
   return catalogue.reserved.price;
 }

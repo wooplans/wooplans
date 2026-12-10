@@ -3,6 +3,7 @@ import { inChunks } from "@/lib/sql-chunks";
 import { getDb, schema } from "@/db";
 import { catalogueProductIds } from "@/lib/chariow";
 import { reservedUntil } from "@/lib/catalogue-offer-rules";
+import { FLASH_DAY } from "@/lib/relance-schedule";
 import { LEAD_CTA_IDS, LEAD_OFFERS } from "@/lib/lead-offers";
 import { cohortConversion } from "@/lib/lead-heat-rules";
 
@@ -49,7 +50,7 @@ export async function phaseOneStats(days = 30, now = new Date()) {
     .map((e) => {
       const f = first.get(e)!;
       const p = byEmail.get(e);
-      const until = reservedUntil(f.at, p?.offerReopenUntil ?? null, 7)!;
+      const until = reservedUntil(f.at, p?.offerReopenUntil ?? null, FLASH_DAY)!;
       const c = bought.get(e);
       return { offer: f.offer, country: p?.country || "?", until, convertedAt: c && c >= f.at ? c : null };
     })
