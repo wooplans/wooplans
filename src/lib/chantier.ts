@@ -6,6 +6,7 @@ import { WHATSAPP_BUSINESS_NUMBER } from "@/lib/lead-offers";
 import { whatsappLink } from "@/lib/site";
 import {
   chantierCode,
+  isDoualaProspect,
   chantierFirstMessage,
   chantierProfile,
   chantierSummary,
@@ -30,11 +31,12 @@ export async function createChantierRequest(
 ) {
   const db = getDb();
   // Le numéro du code n'a que 4 chiffres : on retire un identifiant tant que le code est déjà pris.
+  const douala = isDoualaProspect(city, utm.campaign);
   let id = randomId();
-  let code = chantierCode(id, answers);
+  let code = chantierCode(id, answers, douala);
   for (let i = 0; i < 8 && (await db.query.chantierRequests.findFirst({ where: eq(schema.chantierRequests.code, code), columns: { id: true } })); i++) {
     id = randomId();
-    code = chantierCode(id, answers);
+    code = chantierCode(id, answers, douala);
   }
   const { profile } = chantierProfile(answers);
   await db

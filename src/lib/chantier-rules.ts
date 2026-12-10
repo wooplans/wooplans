@@ -197,25 +197,31 @@ function typePart(a: ChantierAnswers) {
  * Code du dossier, lisible sans ouvrir le CRM (décision de Tao, 25 nov.) : niveau-typechambres-délai-numéro.
  * Ex. « C-D4-AP-4821 » = chaud, duplex 4 chambres, au plus tôt, dossier 4821. Délai : AP au plus tôt, 6M dans 6 mois,
  * LT 1 à 3 ans. Le budget n'y figure pas (souvent faux). Le numéro vient d'un hachage FNV-1a de l'identifiant.
+ * Prospect de Douala : « -D » à la fin (« C-D4-AP-4821-D »), pour le reconnaître dans WhatsApp (décision de Tao, 10 déc.).
  */
-export function chantierCode(id: string, a: ChantierAnswers) {
+export function chantierCode(id: string, a: ChantierAnswers, douala = false) {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
     h ^= id.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   const delay = a.start === "asap" ? "AP" : a.start === "6mois" ? "6M" : "LT";
-  return `${PROFILE_LETTER[chantierProfile(a).profile]}-${typePart(a)}-${delay}-${String(h % 10_000).padStart(4, "0")}`;
+  return `${PROFILE_LETTER[chantierProfile(a).profile]}-${typePart(a)}-${delay}-${String(h % 10_000).padStart(4, "0")}${douala ? "-D" : ""}`;
+}
+
+/** Prospect de Douala : ville saisie « Douala » ou pub de la campagne Douala (utm_campaign). */
+export function isDoualaProspect(city: string | null | undefined, utmCampaign?: string | null) {
+  return /douala/i.test(city || "") || /douala/i.test(utmCampaign || "");
 }
 
 /**
- * Le code trouvé dans un message, normalisé en majuscules, ou null : nouveau format (« c-d4-ap-4821 ») ou ancien
+ * Le code trouvé dans un message, normalisé en majuscules, ou null : nouveau format (« c-d4-ap-4821 », « c-d4-ap-4821-d ») ou ancien
  * (« ch-482193 », « CH 482193 »).
  */
 export function findChantierCode(text: string | null | undefined) {
   const t = text || "";
-  const m = /\b([CTFH])-([VDX][345]?|I)-(AP|6M|LT)-(\d{4})\b/i.exec(t);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}-${m[4]}`.toUpperCase();
+  const m = /\b([CTFH])-([VDX][345]?|I)-(AP|6M|LT)-(\d{4})(-D)?\b/i.exec(t);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}-${m[4]}${m[5] || ""}`.toUpperCase();
   const old = /\bCH[\s-]?(\d{6})\b/i.exec(t);
   return old ? `CH-${old[1]}` : null;
 }

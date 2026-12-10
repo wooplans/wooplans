@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adModelCode, chantierHeadline, projectNoteValid, chantierCode, chantierFirstMessage, chantierProfile, chantierSummary, chantierWhatsappText, findChantierCode, parseChantier, type ChantierAnswers } from "../src/lib/chantier-rules.ts";
+import { adModelCode, isDoualaProspect, chantierHeadline, projectNoteValid, chantierCode, chantierFirstMessage, chantierProfile, chantierSummary, chantierWhatsappText, findChantierCode, parseChantier, type ChantierAnswers } from "../src/lib/chantier-rules.ts";
 
 const base: ChantierAnswers = { type: "duplex", chambres: "4", terrain: "oui", relief: "plat", plans: "non", start: "asap", budget: "40-60" };
 
@@ -92,4 +92,16 @@ test("chantierHeadline : promesse de la campagne terrain (CI, GN)", () => {
 test("chantierHeadline : titre habituel pour les autres campagnes", () => {
   assert.equal(chantierHeadline("demarrer_chantier").title, "Démarrez votre chantier avec les bons plans");
   assert.equal(chantierHeadline(undefined).title, "Démarrez votre chantier avec les bons plans");
+});
+
+test("code du dossier : -D pour un prospect de Douala, retrouvé dans le message WhatsApp", () => {
+  const a = base;
+  const code = chantierCode("abc123", a, true);
+  assert.match(code, /^C-D4-AP-\d{4}-D$/);
+  assert.equal(chantierCode("abc123", a, false) + "-D", code);
+  assert.equal(findChantierCode(`Bonjour (dossier ${code.toLowerCase()}). Je suis Paul.`), code);
+  assert.equal(findChantierCode(chantierWhatsappText(chantierCode("abc123", a), "Paul")), chantierCode("abc123", a));
+  assert.ok(isDoualaProspect("douala, Bonamoussadi"));
+  assert.ok(isDoualaProspect("Bonabéri", "demarrer_chantier_douala"));
+  assert.ok(!isDoualaProspect("Yaoundé", "demarrer_chantier"));
 });
