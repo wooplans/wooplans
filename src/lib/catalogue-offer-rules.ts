@@ -2,7 +2,7 @@
  * Prix du Catalogue Premium (décision de Tao, 22 nov. 2026), règles pures testées dans tests/catalogue-offer.test.ts :
  *  - public : 29 000 FCFA depuis le 28 nov. 2026 (39 000 avant), ancien prix 39 000 barré sur la page de vente (décision de Tao) ;
  *  - réservé = promo flash (décision de Tao du 8 déc. 2026) : 19 000 FCFA pour les acheteurs de l'extrait ou du guide,
- *    un seul jour, J7 de minuit à minuit (UTC, heure d'Abidjan) ; avant, ils voient le prix public. Tao peut rouvrir
+ *    un seul jour, J2 de minuit à minuit (UTC, heure d'Abidjan) ; avant, ils voient le prix public. Tao peut rouvrir
  *    l'offre 24 h à la main (« deuxième chance ») ;
  *  - promo : 19 000 FCFA, seulement pendant une promo datée de src/config/catalogue.json (« promos »).
  * Chaque prix est un produit Chariow relié au Pulse : CP 39K, CP 29K (réservé, depuis le 26 nov. 2026), CP 19K,
@@ -26,27 +26,27 @@ export type CatalogueConfig = {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Fin de l'offre réservée : minuit UTC à la fin de J7 (J0 = jour de l'achat). */
-export function reservedDeadline(purchasedAt: Date, days = 7): Date {
+/** Fin de l'offre réservée : minuit UTC à la fin de J2 (J0 = jour de l'achat). */
+export function reservedDeadline(purchasedAt: Date, days = 2): Date {
   const start = Date.UTC(purchasedAt.getUTCFullYear(), purchasedAt.getUTCMonth(), purchasedAt.getUTCDate());
   return new Date(start + (days + 1) * DAY);
 }
 
-/** Début de la promo flash : minuit UTC au début de J7. */
-export function reservedStart(purchasedAt: Date, days = 7): Date {
+/** Début de la promo flash : minuit UTC au début de J2. */
+export function reservedStart(purchasedAt: Date, days = 2): Date {
   const start = Date.UTC(purchasedAt.getUTCFullYear(), purchasedAt.getUTCMonth(), purchasedAt.getUTCDate());
   return new Date(start + days * DAY);
 }
 
-/** Promo flash en cours : le jour J7, ou pendant une réouverture manuelle de 24 h. */
-export function reservedOpen(purchasedAt: Date | null, reopenUntil: Date | null, days = 7, now = new Date()): boolean {
+/** Promo flash en cours : le jour J2, ou pendant une réouverture manuelle de 24 h. */
+export function reservedOpen(purchasedAt: Date | null, reopenUntil: Date | null, days = 2, now = new Date()): boolean {
   const t = now.getTime();
   if (reopenUntil && t < reopenUntil.getTime()) return true;
   return Boolean(purchasedAt && t >= reservedStart(purchasedAt, days).getTime() && t < reservedDeadline(purchasedAt, days).getTime());
 }
 
-/** Date de fin réelle : la plus tardive entre J7 et une réouverture manuelle (« Rouvrir l'offre 24 h »). */
-export function reservedUntil(purchasedAt: Date | null, reopenUntil: Date | null, days = 7): Date | null {
+/** Date de fin réelle : la plus tardive entre J2 et une réouverture manuelle (« Rouvrir l'offre 24 h »). */
+export function reservedUntil(purchasedAt: Date | null, reopenUntil: Date | null, days = 2): Date | null {
   const candidates = [purchasedAt ? reservedDeadline(purchasedAt, days) : null, reopenUntil].filter((d): d is Date => Boolean(d));
   if (candidates.length === 0) return null;
   return new Date(Math.max(...candidates.map((d) => d.getTime())));

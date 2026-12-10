@@ -707,7 +707,7 @@ async function processGuideSale(
       source: "guide",
       utmSource: values.utmSource,
       utmCampaign: values.utmCampaign,
-      // Guide : 7 emails sur 10 jours. Extrait : 4 emails de conversion (J1, J2, J5, J7), en plus des 3 WhatsApp.
+      // Guide : 7 emails sur 10 jours. Extrait : 4 emails de conversion (J1, J2), en plus des 3 WhatsApp.
       startSequence: true,
       kind: offer.key === "extrait" ? "extrait" : "guide",
     }).catch((error) => console.error("CRM prospects : acheteur du guide non enregistré", error));

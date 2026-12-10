@@ -100,19 +100,20 @@ export function qualificationSummary(q: Qualification) {
 export const GUIDE_DELAYS_HOURS = [24, 48, 96, 144, 192, 216, 240];
 
 /**
- * Acheteurs de l'extrait (phase de conversion, J0 à J7) : 4 emails en plus de la livraison et des 3 messages WhatsApp
- * (décision de Tao, 20 nov.). Délais depuis l'achat (heures) : J1, J2, J5, J7, puis J10 (phase d'accompagnement : formulaire « Mon projet »).
+ * Acheteurs de l'extrait (phase de conversion, J0 à J2) : 4 emails en plus de la livraison et des messages WhatsApp
+ * (décision de Tao, 20 nov. ; promo flash avancée à J2 le 10 déc. 2026). Délais depuis l'achat (heures) : J1, J1 + 12 h
+ * (rappel, toujours sauté), J2 (promo flash), puis J10 (phase d'accompagnement : formulaire « Mon projet »).
  */
-export const EXTRAIT_DELAYS_HOURS = [24, 4 * 24, 7 * 24, 10 * 24];
+export const EXTRAIT_DELAYS_HOURS = [24, 36, 48, 10 * 24];
 
 /**
- * Emails de l'extrait (22 nov. 2026, promo flash depuis le 8 déc.) : J1 le catalogue (prix public), J4 le rappel (sauté
- * hors promo flash), J7 la promo flash (un seul jour), puis J10 le formulaire « Mon projet » (accompagnement).
+ * Emails de l'extrait (22 nov. 2026, promo flash depuis le 8 déc.) : J1 le catalogue (prix public), le rappel (sauté
+ * depuis le 10 déc.), J2 la promo flash (un seul jour), puis J10 le formulaire « Mon projet » (accompagnement).
  */
 export type ExtraitEmailKind = "offre" | "rappel" | "dernier" | "projet";
 
 export const EXTRAIT_PROJECT_STEP = 3;
-/** Email de la promo flash (J7). */
+/** Email de la promo flash (J2). */
 export const EXTRAIT_FLASH_STEP = 2;
 
 export function extraitKindForStep(step: number): ExtraitEmailKind {

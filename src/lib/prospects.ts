@@ -30,7 +30,7 @@ import {
 import { getSetting, setSetting } from "@/lib/settings";
 import { cataloguePrice, catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice, whatsappLink } from "@/lib/site";
 import { deadlineLabel, reservedOpen, reservedStart, reservedUntil } from "@/lib/catalogue-offer-rules";
-import { endsText } from "@/lib/relance-schedule";
+import { endsText, FLASH_DAY } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 import { etape1AnchorPrice, etape1Bonus, etape1Price } from "@/lib/etapes";
 import { isFallbackEmail } from "@/lib/fallback-email";
@@ -564,16 +564,16 @@ export async function runProspectSequence(now = new Date()) {
       continue;
     }
 
-    // Séquence « extrait » : acheteur de l'extrait, phase de conversion (J1, J4, J7) puis formulaire (J10).
+    // Séquence « extrait » : acheteur de l'extrait, phase de conversion (J1, J2) puis formulaire (J10).
     // Lien personnel /r/<fiche>.email : reconnaît la personne sur la page (son prix réservé et son compte à rebours).
     if (p.sequenceKind === "extrait") {
       const kind = extraitKindForStep(step);
-      const until = p.sequenceStartedAt ? reservedUntil(p.sequenceStartedAt, p.offerReopenUntil, 7) : null;
-      // Promo flash (Tao, 8 déc. 2026) : un seul jour, J7 ; « active » seulement pendant ce jour (ou une réouverture).
-      const open = Boolean(p.sequenceStartedAt && reservedOpen(p.sequenceStartedAt, p.offerReopenUntil, 7, now));
+      const until = p.sequenceStartedAt ? reservedUntil(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY) : null;
+      // Promo flash (Tao, 8 déc. 2026 ; J2 depuis le 10 déc.) : un seul jour ; « active » seulement pendant ce jour (ou une réouverture).
+      const open = Boolean(p.sequenceStartedAt && reservedOpen(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY, now));
       const active = open && until && until.getTime() > now.getTime() ? until : null;
-      // Plus de rappel d'offre hors promo flash : avant elle, on attend l'email de la promo (J7) ; après, le formulaire « Mon projet ».
-      if (!active && (kind === "rappel" || kind === "dernier")) {
+      // Plus de rappel d'offre hors promo flash : avant elle, on attend l'email de la promo (J2) ; après, le formulaire « Mon projet ».
+      if (kind === "rappel" || (!active && kind === "dernier")) {
         const target = until && until.getTime() > now.getTime() ? EXTRAIT_FLASH_STEP : EXTRAIT_PROJECT_STEP;
         const next = target > step ? stepDueAt(p.sequenceStartedAt!, target, delays) : null;
         if (target > step) {
@@ -585,7 +585,7 @@ export async function runProspectSequence(now = new Date()) {
         }
         // Email de la promo flash arrivé avant son jour (décalage d'horaire) : on le repousse au début de la promo.
         if (p.sequenceStartedAt && until) {
-          const start = reservedStart(p.sequenceStartedAt, 7);
+          const start = reservedStart(p.sequenceStartedAt, FLASH_DAY);
           await db
             .update(schema.prospects)
             .set({ nextEmailAt: new Date(Math.max(start.getTime(), now.getTime() + 3_600_000)), updatedAt: now })

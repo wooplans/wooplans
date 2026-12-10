@@ -382,8 +382,9 @@ export function chantierMessages(c: MessageContext): ChantierMessage[] {
       id: "obj-ou",
       step: "Objections",
       title: "« Vous êtes où ? »",
-      when: "Il demande où vous êtes, ou n'est pas à Yaoundé",
-      text: `Nous sommes à Yaoundé, et nous travaillons à distance partout au Cameroun : tout se fait sur WhatsApp et les plans sont livrés en PDF. Pour un terrain en pente, nous nous déplaçons pour la visite.`,
+      when: "Il demande où vous êtes",
+      // Douala (Tao, 10 déc. 2026) : on dit seulement « Nous sommes à Douala », sans parler de partenaire.
+      text: `Nous sommes à ${/douala/i.test(c.city || "") ? "Douala" : "Yaoundé"}, et nous travaillons à distance partout au Cameroun : tout se fait sur WhatsApp et les plans sont livrés en PDF. Pour un terrain en pente, nous nous déplaçons pour la visite.`,
     },
     {
       id: "obj-famille",

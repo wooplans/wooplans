@@ -32,3 +32,10 @@ test("jamais de fausse urgence, identifiants uniques", () => {
 test("sans code ni modèle : pas de trous dans le texte", () => {
   for (const m of chantierMessages({ name: "Jean" })) assert.doesNotMatch(m.text, /undefined|null|\(dossier \)/);
 });
+
+test("« Vous êtes où ? » : Douala pour un chantier à Douala, sans partenaire", () => {
+  const ou = (city: string) => chantierMessages({ ...ctx, city }).find((m) => m.id === "obj-ou")!.text;
+  assert.match(ou("Douala"), /^Nous sommes à Douala,/);
+  assert.match(ou("Yaoundé"), /^Nous sommes à Yaoundé,/);
+  assert.doesNotMatch(ou("Douala"), /partenaire/i);
+});

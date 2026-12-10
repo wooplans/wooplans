@@ -50,7 +50,7 @@ export async function reservedUntilForEmail(email: string | null | undefined): P
     getDb().query.prospects.findFirst({ where: eq(schema.prospects.email, key), columns: { offerReopenUntil: true, phone: true } }),
   ]);
   const until = reservedUntil(purchasedAt, prospect?.offerReopenUntil ?? null, CATALOGUE.reserved.days);
-  // Promo flash : seulement le jour J7 (ou pendant une réouverture) ; avant, la personne voit le prix public.
+  // Promo flash : seulement le jour J2 (ou pendant une réouverture) ; avant, la personne voit le prix public.
   if (!until || !reservedOpen(purchasedAt, prospect?.offerReopenUntil ?? null, CATALOGUE.reserved.days)) return null;
   if (await isCustomer(key, prospect?.phone)) return null;
   return until;

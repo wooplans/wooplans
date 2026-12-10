@@ -384,7 +384,7 @@ export const prospects = sqliteTable(
     projectSentAt: integer("project_sent_at", { mode: "timestamp_ms" }),
     /** Numéro de la fiche sans WhatsApp (signalé par Tao) : plus de relance WhatsApp, les emails continuent. */
     waInvalidAt: integer("wa_invalid_at", { mode: "timestamp_ms" }),
-    /** « Rouvrir l'offre 24 h » (admin) : prix réservé du catalogue valable jusqu'à cette date, même après J7. */
+    /** « Rouvrir l'offre 24 h » (admin) : prix réservé du catalogue valable jusqu'à cette date, même après J2. */
     offerReopenUntil: integer("offer_reopen_until", { mode: "timestamp_ms" }),
     /**
      * Qualification par l'IA (DeepSeek) d'après la conversation WhatsApp (23 nov. 2026) : étape (chaud, tiède, froid,

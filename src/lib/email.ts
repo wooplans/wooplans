@@ -929,8 +929,8 @@ export function guideSequenceEmail(p: {
 }
 
 /**
- * Emails de l'extrait (src/lib/guide-rules.ts, EXTRAIT_DELAYS_HOURS : J1, J4, J7, puis J10), au rythme des messages
- * WhatsApp. Promo flash (19 000 FCFA) le seul jour J7 ; avant et après, prix public et plus de rappel d'offre.
+ * Emails de l'extrait (src/lib/guide-rules.ts, EXTRAIT_DELAYS_HOURS : J1, J2, puis J10), au rythme des messages
+ * WhatsApp. Promo flash (19 000 FCFA) le seul jour J2 ; avant et après, prix public et plus de rappel d'offre.
  */
 export function extraitSequenceEmail(p: {
   kind: "offre" | "rappel" | "dernier" | "projet";

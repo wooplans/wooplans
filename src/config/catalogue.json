@@ -2,16 +2,22 @@
   "price": 29000,
   "productId": "prd_uso1ketx",
   "reserved": {
-    "_note": "Promo flash des acheteurs de l'extrait et du guide (Tao, 8 déc. 2026) : un seul jour, J<days>, produit CP 19K.",
+    "_note": "Promo flash des acheteurs de l'extrait et du guide (Tao, 8 déc. 2026 ; avancée à J2 le 10 déc.) : un seul jour, J<days> (J0 = achat, J1 = vidéo), produit CP 19K.",
     "price": 19000,
     "productId": "prd_ytnf02e2",
-    "days": 7
+    "days": 2
   },
   "promo": {
     "price": 19000,
     "productId": "prd_ytnf02e2"
   },
-  "promos": [],
+  "promos": [
+    {
+      "id": "cp19",
+      "from": "2026-12-11",
+      "to": "2026-12-17"
+    }
+  ],
   "uemoa": {
     "productId": "prd_9cbatg",
     "countries": [

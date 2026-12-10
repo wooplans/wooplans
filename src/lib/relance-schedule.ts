@@ -4,7 +4,7 @@
  * tests/catalogue-offer.test.ts.
  *  1. J0 : livraison, avec le lien des 100 plans ;
  *  2. J1 : la vidéo de 45 s ;
- *  3. jour de la promo flash (J7, src/config/catalogue.json « reserved.days »), le matin : catalogue à 19 000 aujourd'hui ;
+ *  3. jour de la promo flash (J2 depuis le 10 déc. 2026, src/config/catalogue.json « reserved.days »), le matin : catalogue à 19 000 aujourd'hui ;
  *  4. le même jour vers 18 h : rappel, la promo se termine à minuit.
  */
 export const RELANCE_STEP_COUNT = 4;
@@ -12,7 +12,7 @@ export const RELANCE_STEP_COUNT = 4;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** Jour de la promo flash après l'achat (J0 = jour de l'achat). */
-export const FLASH_DAY = 7;
+export const FLASH_DAY = 2;
 
 function dayStart(d: Date) {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
