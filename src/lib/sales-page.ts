@@ -111,3 +111,34 @@ export function previewHtml(p: PreviewPlan | null) {
 export function perModelLabel(count: number, price: number) {
   return `environ ${Math.round(price / count / 10) * 10}`;
 }
+
+const thousands = (n: number, sep: string) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+
+/**
+ * Page de vente d'origine au prix d'une promo datée (?promo=, décision de Tao du 11 déc. 2026) : mêmes textes, prix barré =
+ * prix public, prix de la promo, et compte à rebours jusqu'à la vraie fin de la promo (<html data-until>, voir le script de
+ * la page). Remplacements de texte sur le HTML statique (public/lp/catalogue-premium.html).
+ */
+export function promoSalesPageHtml(
+  html: string,
+  p: { price: number; publicPrice: number; anchorPrice: number; until: Date; days: number; label: string },
+) {
+  const out = (n: number) => [thousands(n, " "), thousands(n, "&nbsp;")];
+  const [pub, pubN] = out(p.publicPrice);
+  const [now, nowN] = out(p.price);
+  const [anc, ancN] = out(p.anchorPrice);
+  const steps: [string, string][] = [
+    [`Offre du jour&nbsp;: <s>${ancN}</s> <b>${pubN}&nbsp;FCFA</b> · se termine dans`, `Promo jusqu'au ${escapeHtml(p.label)}&nbsp;: <s>${pubN}</s> <b>${nowN}&nbsp;FCFA</b> · fin dans`],
+    [`<s>${anc} FCFA</s><span class="now">${pub}<`, `<s>${pub} FCFA</s><span class="now">${now}<`],
+    [`<s>${anc}</s> ${pub} FCFA`, `<s>${pub}</s> ${now} FCFA`],
+    [`<s>${ancN}</s> ${pubN}&nbsp;FCFA`, `<s>${pubN}</s> ${nowN}&nbsp;FCFA`],
+    [`${pubN}&nbsp;FCFA`, `${nowN}&nbsp;FCFA`],
+    [`${pub} FCFA`, `${now} FCFA`],
+    [`"price":"${p.publicPrice}"`, `"price":"${p.price}"`],
+    [`value:${p.publicPrice}`, `value:${p.price}`],
+    [`*${p.publicPrice}/${p.anchorPrice}`, `*${p.price}/${p.anchorPrice}`],
+  ];
+  let result = html;
+  for (const [from, to] of steps) result = result.split(from).join(to);
+  return result.replace(/<html\b/, `<html data-until="${p.until.toISOString()}" data-days="${p.days}"`);
+}

@@ -4,7 +4,9 @@ import { getEnv } from "@/lib/env";
 import { cataloguePrice } from "@/lib/site";
 import { offerFor, RESERVED_COOKIE } from "@/lib/catalogue-offer";
 import { PAY_COOKIE, paymentProvider } from "@/lib/wajub";
-import { galleryHtml, perModelLabel, previewHtml, SHOWCASE_CODE, type GalleryPlan } from "@/lib/sales-page";
+import { galleryHtml, perModelLabel, previewHtml, promoSalesPageHtml, SHOWCASE_CODE, type GalleryPlan } from "@/lib/sales-page";
+import { deadlineLabel } from "@/lib/catalogue-offer-rules";
+import catalogueConfig from "@/config/catalogue.json";
 
 const GALLERY_SIZE = 20;
 /** Les maisons préférées des clients en tête (les plus achetées puis les plus vues, comme le guide), puis les modèles en vedette. */
@@ -61,18 +63,33 @@ export async function GET(request: Request) {
   if (url.searchParams.get("utm_source") === "extrait") {
     return new Response(null, { status: 302, headers: { Location: `/extrait-catalogue-premium/catalogue${url.search}`, "Cache-Control": "no-store" } });
   }
-  // Prix réservé (acheteur reconnu par son cookie) ou promo datée (?promo=) : la page statique affiche le prix public,
-  // on envoie donc la personne sur la page qui affiche son prix et sa date (22 nov. 2026).
+  // Prix réservé (acheteur reconnu par son cookie) : page qui affiche son prix et sa date (22 nov. 2026).
+  // Promo datée (?promo=, lien des pubs) : cette page de vente d'origine, au prix de la promo (décision de Tao, 11 déc. 2026).
   const token = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${RESERVED_COOKIE}=([^;]+)`))?.[1];
+  let promo: Awaited<ReturnType<typeof offerFor>>["offer"] | null = null;
   if (token || url.searchParams.get("promo")) {
     const { offer } = await offerFor({ token, promo: url.searchParams.get("promo") }).catch(() => ({ offer: null }));
-    if (offer && offer.tier !== "public") {
+    if (offer?.tier === "reserved") {
       return new Response(null, { status: 302, headers: { Location: `/extrait-catalogue-premium/catalogue${url.search}`, "Cache-Control": "no-store" } });
     }
+    if (offer?.tier === "promo" && offer.until) promo = offer;
   }
 
-  const asset = await env.ASSETS!.fetch(new URL("/lp/catalogue-premium", request.url));
+  let asset = await env.ASSETS!.fetch(new URL("/lp/catalogue-premium", request.url));
   if (!asset.ok) return new Response("Page indisponible", { status: 502 });
+  if (promo?.until) {
+    const window = catalogueConfig.promos.find((p) => url.searchParams.get("promo")?.toLowerCase() === p.id.toLowerCase());
+    const days = window ? Math.round((Date.parse(`${window.to}T00:00:00Z`) - Date.parse(`${window.from}T00:00:00Z`)) / 86_400_000) + 1 : 7;
+    const html = promoSalesPageHtml(await asset.text(), {
+      price: promo.price,
+      publicPrice: cataloguePrice(),
+      anchorPrice: catalogueConfig.anchorPrice,
+      until: promo.until,
+      days,
+      label: deadlineLabel(promo.until),
+    });
+    asset = new Response(html, { status: 200 });
+  }
 
   const headers = new Headers({
     "Content-Type": "text/html; charset=utf-8",
@@ -87,7 +104,7 @@ export async function GET(request: Request) {
     headers.append("Set-Cookie", `${PAY_COOKIE}=${payQuery}; Path=/; Max-Age=604800; SameSite=Lax; Secure`);
   }
   const wajub = paymentProvider(payQuery || payCookie) === "wajub";
-  if (wajub || payQuery || payCookie) headers.set("Cache-Control", "private, no-store");
+  if (wajub || payQuery || payCookie || promo) headers.set("Cache-Control", "private, no-store");
   const payRewriter = new HTMLRewriter().on("html", { element: (el) => void (wajub && el.setAttribute("data-pay", "wajub")) });
 
   const data = await salesPageData().catch((error) => {
