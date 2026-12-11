@@ -13,6 +13,9 @@ test("page de vente d'origine au prix de la promo : 19 000 au lieu de 29 000, vr
   assert.ok(!/<s>39 000/.test(text));
   assert.equal((text.match(/29 000/g) || []).length, (text.match(/<s>29 000/g) || []).length);
   assert.ok((text.match(/19 000 FCFA/g) || []).length >= 8);
+  assert.match(text, /<s>29 000 FCFA<\/s><span class="now">19 000</);
+  assert.match(text, /<s>29 000<\/s> 19 000 FCFA/);
+  assert.ok(!/<s>19 000/.test(text));
   assert.match(text, /Promo jusqu'au jeudi 17 décembre à minuit : <s>29 000<\/s> <b>19 000 FCFA<\/b>/);
   assert.match(out, /<html data-until="2026-12-18T00:00:00.000Z" data-days="7"/);
   assert.match(out, /"price":"19000"/);

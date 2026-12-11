@@ -127,16 +127,20 @@ export function promoSalesPageHtml(
   const [pub, pubN] = out(p.publicPrice);
   const [now, nowN] = out(p.price);
   const [anc, ancN] = out(p.anchorPrice);
+  // D'abord les montants payés (prix public → prix de la promo), puis les prix barrés (ancien prix → prix public) :
+  // dans l'autre ordre, le prix barré devenu « 29 000 FCFA » serait remplacé à son tour.
   const steps: [string, string][] = [
-    [`Offre du jour&nbsp;: <s>${ancN}</s> <b>${pubN}&nbsp;FCFA</b> · se termine dans`, `Promo jusqu'au ${escapeHtml(p.label)}&nbsp;: <s>${pubN}</s> <b>${nowN}&nbsp;FCFA</b> · fin dans`],
-    [`<s>${anc} FCFA</s><span class="now">${pub}<`, `<s>${pub} FCFA</s><span class="now">${now}<`],
-    [`<s>${anc}</s> ${pub} FCFA`, `<s>${pub}</s> ${now} FCFA`],
-    [`<s>${ancN}</s> ${pubN}&nbsp;FCFA`, `<s>${pubN}</s> ${nowN}&nbsp;FCFA`],
     [`${pubN}&nbsp;FCFA`, `${nowN}&nbsp;FCFA`],
     [`${pub} FCFA`, `${now} FCFA`],
+    [`class="now">${pub}<`, `class="now">${now}<`],
     [`"price":"${p.publicPrice}"`, `"price":"${p.price}"`],
     [`value:${p.publicPrice}`, `value:${p.price}`],
     [`*${p.publicPrice}/${p.anchorPrice}`, `*${p.price}/${p.anchorPrice}`],
+    [`Offre du jour&nbsp;: <s>${ancN}</s>`, `Promo jusqu'au ${escapeHtml(p.label)}&nbsp;: <s>${pubN}</s>`],
+    [`· se termine dans <b class="cd"`, `· fin dans <b class="cd"`],
+    [`<s>${anc} FCFA</s>`, `<s>${pub} FCFA</s>`],
+    [`<s>${ancN}</s>`, `<s>${pubN}</s>`],
+    [`<s>${anc}</s>`, `<s>${pub}</s>`],
   ];
   let result = html;
   for (const [from, to] of steps) result = result.split(from).join(to);
