@@ -2,6 +2,8 @@ import { getCurrentAdmin, requireAdmin } from "@/lib/auth";
 import { countPublishedPlans } from "@/lib/plans";
 import { RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
 import { PREMIUM_STEP_COUNT, premiumItem, premiumMessage, recordPremiumSend } from "@/lib/premium-relances";
+import { cartQueue, recordCartWhatsapp } from "@/lib/cart-relances";
+import { cartWhatsappMessage } from "@/lib/cart-relance-rules";
 import { type RelanceStep, projectMessage, recordManualSend, recordProjectSent, relanceItem, relanceMessage, relanceWhatsappUrl } from "@/lib/relances";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,12 @@ export async function POST(request: Request) {
     if (!id) return Response.json({ ok: false }, { status: 400 });
     return Response.json({ ok: true, recorded: await recordProjectSent(id) }, { headers: { "Cache-Control": "no-store" } });
   }
+  // Paniers abandonnés ou échoués (12 déc. 2026).
+  if (url.searchParams.get("etape") === "panier") {
+    const id = url.searchParams.get("id") || "";
+    if (!id) return Response.json({ ok: false }, { status: 400 });
+    return Response.json({ ok: true, recorded: await recordCartWhatsapp(id) }, { headers: { "Cache-Control": "no-store" } });
+  }
   // Relances Premium → plans complets (etape=premium-0, premium-1, premium-2).
   const premium = premiumStep(url);
   if (premium) {
@@ -55,6 +63,13 @@ export async function GET(request: Request) {
     if (!p?.phone) return Response.redirect(new URL("/admin/relances", url), 303);
     await recordProjectSent(pid);
     return new Response(null, { status: 302, headers: { Location: relanceWhatsappUrl(p.phone, projectMessage({ id: pid, name: p.name })), "Cache-Control": "no-store" } });
+  }
+  if (url.searchParams.get("etape") === "panier") {
+    const cid = url.searchParams.get("id") || "";
+    const c = cid ? (await cartQueue()).find((i) => i.id === cid) : null;
+    if (!c?.phone) return Response.redirect(new URL("/admin/relances#paniers", url), 303);
+    await recordCartWhatsapp(cid);
+    return new Response(null, { status: 302, headers: { Location: relanceWhatsappUrl(c.phone, cartWhatsappMessage(c)), "Cache-Control": "no-store" } });
   }
   const premium = premiumStep(url);
   if (premium) {
