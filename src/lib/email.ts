@@ -1107,3 +1107,31 @@ export function extraitWebAnnounceEmail(p: { name?: string | null; webUrl: strin
   const text = [p.name ? `Bonjour ${p.name},` : "Bonjour,", ...lines, `Ouvrir mon extrait : ${p.webUrl}`, "Ce lien est personnel.", "Tao, fondateur de WooPlans", `Ne plus recevoir ces emails : ${p.unsubscribe}`].join("\n\n");
   return { subject, html: layout(subject, body, p.unsubscribe), text };
 }
+
+/**
+ * Relance manuelle d'un panier abandonné ou échoué (bouton « Relancer par email » de /admin/relances, 12 déc. 2026).
+ * Une seule par panier ; s'ajoute aux emails automatiques.
+ */
+export function cartRelanceEmail(p: {
+  firstName: string;
+  failed: boolean;
+  productLabel: string;
+  priceSentence: string;
+  link: string;
+  whatsappUrl: string;
+  unsubscribe: string;
+}) {
+  const hello = p.firstName ? `Bonjour ${p.firstName},` : "Bonjour,";
+  const subject = p.failed ? `Votre paiement du ${p.productLabel} n'a pas abouti` : `Votre commande du ${p.productLabel}`;
+  const paragraphs = [
+    p.failed
+      ? `Votre paiement du ${p.productLabel} WOOPLANS n'a pas abouti. Souvent, c'est le solde ou la validation Mobile Money qui bloque : vous pouvez réessayer en une minute.`
+      : `Vous avez commencé à commander le ${p.productLabel} WOOPLANS, sans aller jusqu'au paiement. Avez-vous rencontré un souci ?`,
+    p.priceSentence,
+  ].filter(Boolean);
+  const cta = p.failed ? "Réessayer le paiement" : "Reprendre ma commande";
+  const help = `Une question ou un souci pour payer ? Répondez à cet email ou <a href="${p.whatsappUrl}" style="color:#0F5B59;font-weight:600">écrivez-moi sur WhatsApp</a>.`;
+  const body = `<p>${escape(hello)}</p>${paragraphs.map((t) => `<p>${escape(t)}</p>`).join("")}${button(p.link, cta)}<p>${help}</p><p>Tao, fondateur de WooPlans</p>`;
+  const text = [hello, ...paragraphs, `${cta} : ${p.link}`, `Une question ? WhatsApp : ${p.whatsappUrl}`, "Tao, fondateur de WooPlans", `Ne plus recevoir ces emails : ${p.unsubscribe}`].join("\n\n");
+  return { subject, html: layout(subject, body, p.unsubscribe), text };
+}

@@ -11,7 +11,9 @@ import { waManual } from "@/lib/whatsapp";
 import { HEAT_LABEL } from "@/lib/lead-heat-rules";
 import { phaseOneStats } from "@/lib/phase-one-stats";
 import { PREMIUM_STEPS, premiumMessage, premiumQueue, type PremiumItem } from "@/lib/premium-relances";
-import { announceExtraitWeb, fixWhatsappNumber, noWhatsapp, reopenOffer, undoRelance } from "./actions";
+import { cartQueue, type CartItem } from "@/lib/cart-relances";
+import { CART_PRODUCT_LABEL, CART_WINDOW_DAYS, cartWhatsappMessage } from "@/lib/cart-relance-rules";
+import { announceExtraitWeb, emailCart, fixWhatsappNumber, noWhatsapp, reopenOffer, undoRelance } from "./actions";
 import { extraitAnnounceQueue } from "@/lib/extrait-web-announce";
 import { automatedEmailAllowance } from "@/lib/email-budget";
 import { siteUrl } from "@/lib/env";
@@ -185,6 +187,61 @@ function Card({ item, models, now }: { item: RelanceItem; models: number; now: D
   );
 }
 
+const CART_RESULT: Record<string, string> = {
+  sent: "✅ Email de relance envoyé.",
+  already: "Cet email a déjà été envoyé pour ce panier.",
+  optout: "Cette personne s'est désinscrite des emails : relancez-la sur WhatsApp.",
+  missing: "Panier introuvable (déjà acheté ou trop ancien).",
+  failed: "L'email n'est pas parti : réessayez dans un moment.",
+};
+
+/** Panier abandonné ou échoué : WhatsApp (message prêt) et email de relance en un clic (12 déc. 2026). */
+function CartCard({ item, now }: { item: CartItem; now: Date }) {
+  const recordUrl = `/admin/relances/envoyer?id=${encodeURIComponent(item.id)}&etape=panier`;
+  const text = cartWhatsappMessage(item);
+  const done = Boolean(item.whatsappSentAt || item.emailSentAt);
+  return (
+    <article className={`rounded-xl border border-outline p-3 text-sm shadow-sm ${done ? "bg-white/60" : "bg-white"}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{item.name || item.email}</p>
+          <p className="text-xs text-muted">
+            {item.country || "—"} · {CART_PRODUCT_LABEL[item.product]}
+            {item.amount ? ` · ${formatFcfa(item.amount)}` : ""} · {ago(item.lastEventAt, now)}
+          </p>
+          <p className="truncate text-xs text-muted">
+            {item.email}
+            {item.phone ? ` · +${item.phone.replace(/\D/g, "")}` : ""}
+          </p>
+        </div>
+        <Badge tone={item.lastEvent === "failed" ? "warn" : "info"}>{item.lastEvent === "failed" ? "Échoué" : "Abandonné"}</Badge>
+      </div>
+      {item.whatsappSentAt || item.emailSentAt ? (
+        <p className="mt-1.5 flex flex-wrap gap-1 text-xs">
+          {item.whatsappSentAt ? <Badge tone="good">WhatsApp envoyé {ago(item.whatsappSentAt, now)}</Badge> : null}
+          {item.emailSentAt ? <Badge tone="good">Email envoyé {ago(item.emailSentAt, now)}</Badge> : null}
+        </p>
+      ) : null}
+      <p className="mt-2 line-clamp-2 text-xs text-foreground/60">« {text.split("\n")[0]} »</p>
+      {item.phone ? (
+        <WhatsappSendButton waUrl={relanceWhatsappUrl(item.phone, text)} recordUrl={recordUrl}>
+          {item.whatsappSentAt ? "Renvoyer sur WhatsApp" : "Relancer sur WhatsApp"}
+        </WhatsappSendButton>
+      ) : (
+        <p className="mt-2 text-center text-xs text-muted">Pas de numéro WhatsApp</p>
+      )}
+      {item.optedOut ? (
+        <p className="mt-2 text-center text-xs text-muted">Désinscrit des emails</p>
+      ) : item.emailSentAt ? null : (
+        <form action={emailCart} className="mt-2">
+          <input type="hidden" name="id" value={item.id} />
+          <button className="w-full rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Relancer par email</button>
+        </form>
+      )}
+    </article>
+  );
+}
+
 function ProjectCard({ item, now }: { item: ProjectItem; now: Date }) {
   const recordUrl = `/admin/relances/envoyer?id=${encodeURIComponent(item.id)}&etape=projet`;
   return (
@@ -254,7 +311,7 @@ function PremiumCard({ item, now }: { item: PremiumItem; now: Date }) {
  * CRM des relances WhatsApp à la main (provisoire) : 5 colonnes = les 5 messages (22 nov. 2026). Une carte n'apparaît que le jour
  * où son message est dû. Un clic ouvre WhatsApp avec le message écrit et passe la personne à l'étape suivante.
  */
-export default async function RelancesPage({ searchParams }: { searchParams: Promise<{ rouvrir?: string; annonce?: string; q?: string }> }) {
+export default async function RelancesPage({ searchParams }: { searchParams: Promise<{ rouvrir?: string; annonce?: string; q?: string; panier?: string }> }) {
   // Contrôle ici et pas seulement dans le layout : Next rend la page en parallèle du layout,
   // ses données partiraient sinon dans la réponse de redirection envoyée aux visiteurs non connectés.
   await requireAdmin();
@@ -281,6 +338,10 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
     projectQueue(now),
     noWhatsappList(),
   ]);
+  const allCarts = await cartQueue(now).catch((error) => {
+    console.error("Relances paniers : file indisponible", error);
+    return [] as CartItem[];
+  });
   const premium = await premiumQueue(now).catch((error) => {
     console.error("Relances Premium : file indisponible", error);
     return [] as PremiumItem[];
@@ -291,7 +352,10 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
   const projects = allProjects.filter(hit);
   const noWa = allNoWa.filter(hit);
   const premiumDue = q ? premium.filter(hit) : premium.filter((i) => i.due);
-  const found = queue.length + projects.length + noWa.length + premiumDue.length;
+  const carts = allCarts.filter(hit);
+  const cartsTodo = carts.filter((c) => !c.whatsappSentAt && !c.emailSentAt);
+  const cartsDone = carts.filter((c) => c.whatsappSentAt || c.emailSentAt);
+  const found = queue.length + projects.length + noWa.length + premiumDue.length + carts.length;
   const phase1 = await phaseOneStats(30, now).catch((error) => {
     console.error("Passage au catalogue : calcul impossible", error);
     return null;
@@ -411,6 +475,34 @@ export default async function RelancesPage({ searchParams }: { searchParams: Pro
           );
         })}
       </div>
+
+      <section id="paniers" className="mt-4 rounded-2xl border border-orange-300 bg-orange-50 p-3">
+        <h2 className="flex items-center justify-between px-1 font-semibold">
+          Paniers abandonnés et échoués ({CART_WINDOW_DAYS} jours)
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-sm">{cartsTodo.length}</span>
+        </h2>
+        <p className="mb-3 px-1 text-xs text-muted">
+          Personnes qui ont commencé à payer sans finir (catalogue, guide, plan et devis). Les plus récentes en haut. WhatsApp : message prêt avec le lien et le prix
+          actuel. Email : une relance personnelle, une seule fois par panier (en plus des emails automatiques). Une personne qui achète sort toute seule de la liste.
+        </p>
+        {sp.panier && CART_RESULT[sp.panier] ? <p className="mb-2 rounded-lg bg-white px-3 py-2 text-sm">{CART_RESULT[sp.panier]}</p> : null}
+        {cartsTodo.length === 0 ? <p className="rounded-xl bg-white/70 p-3 text-center text-sm text-muted">Aucun panier à relancer ✅</p> : null}
+        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+          {cartsTodo.map((item) => (
+            <CartCard key={item.id} item={item} now={now} />
+          ))}
+        </div>
+        {cartsDone.length ? (
+          <details open={Boolean(q)} className="mt-3 px-1">
+            <summary className="cursor-pointer text-xs text-muted">Déjà relancés : {cartsDone.length}</summary>
+            <div className="mt-2 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+              {cartsDone.map((item) => (
+                <CartCard key={item.id} item={item} now={now} />
+              ))}
+            </div>
+          </details>
+        ) : null}
+      </section>
 
       <section className="mt-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-3">
         <h2 className="flex items-center justify-between px-1 font-semibold">

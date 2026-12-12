@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { sendCartEmail } from "@/lib/cart-relances";
 import { sendExtraitAnnounce } from "@/lib/extrait-web-announce";
 import { correctWhatsappNumber, findProspectForReopen, markNoWhatsapp, reopenReservedOffer, undoManualSend } from "@/lib/relances";
 
@@ -49,4 +50,13 @@ export async function announceExtraitWeb(form: FormData) {
   const r = max ? await sendExtraitAnnounce(max) : null;
   revalidatePath("/admin/relances");
   redirect(`/admin/relances?annonce=${r ? `${r.sent}-${r.failed}` : "0-0"}#extrait-en-ligne`);
+}
+
+/** « Relancer par email » d'un panier abandonné ou échoué (un seul email par panier). */
+export async function emailCart(form: FormData) {
+  await requireAdmin();
+  const id = String(form.get("id") || "");
+  const result = id ? await sendCartEmail(id) : "missing";
+  revalidatePath("/admin/relances");
+  redirect(`/admin/relances?panier=${result}#paniers`);
 }
