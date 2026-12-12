@@ -18,16 +18,16 @@ test("prix réservé : jusqu'à minuit UTC à la fin de J2 (promo flash avancée
   assert.equal(deadlineLabel(reservedDeadline(bought)), "mardi 24 novembre à minuit");
 });
 
-test("config : la promo flash tombe le jour FLASH_DAY, promo datée cp19 du 11 au 17 déc.", () => {
+test("config : la promo flash tombe le jour FLASH_DAY, promo datée cp19 du 11 au 25 déc. (prolongée)", () => {
   const conf = JSON.parse(readFileSync(new URL("../src/config/catalogue.json", import.meta.url), "utf8"));
   assert.equal(conf.reserved.days, FLASH_DAY);
   assert.equal(FLASH_DAY, 2);
   assert.equal(conf.reserved.price, 19000);
-  const promo = activePromo(conf.promos, "cp19", new Date("2026-12-17T23:00:00Z"));
+  const promo = activePromo(conf.promos, "cp19", new Date("2026-12-25T23:00:00Z"));
   assert.ok(promo);
   assert.equal(chooseOffer(conf, { promo }).price, 19000);
   assert.equal(chooseOffer(conf, { promo }).productId, "prd_ytnf02e2");
-  assert.equal(activePromo(conf.promos, "cp19", new Date("2026-12-18T00:00:00Z")), null);
+  assert.equal(activePromo(conf.promos, "cp19", new Date("2026-12-26T00:00:00Z")), null);
   assert.equal(activePromo(conf.promos, "cp19", new Date("2026-12-10T23:00:00Z")), null);
 });
 
