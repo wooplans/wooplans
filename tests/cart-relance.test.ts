@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cartProduct, cartRelanced, cartWhatsappMessage, firstNameOf, isCartCandidate, priceSentence } from "../src/lib/cart-relance-rules";
+import { cartProduct, cartRelanced, cartWhatsappMessage, firstNameOf, isCartCandidate, priceSentence } from "../src/lib/cart-relance-rules.ts";
 
 const now = new Date("2026-12-12T12:00:00Z");
 
