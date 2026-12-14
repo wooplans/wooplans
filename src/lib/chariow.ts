@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 import { randomId } from "@/lib/crypto";
 import { accessCodeEmail, extraitDeliveryEmail, guideDeliveryEmail, planDevisEmail, sendEmail } from "@/lib/email";
 import { whatsappLink } from "@/lib/site";
+import { kitEnabled, kitLinks } from "@/lib/kit";
 import { getEnv, siteUrl } from "@/lib/env";
 import { grantAccess, normalizeEmail } from "@/lib/members";
 import { recordServerEvent } from "@/lib/tracking";
@@ -681,6 +682,8 @@ async function processGuideSale(
   if (to) {
     const downloadUrl = siteUrl(`/api/guide/${intentId}`);
     const thanksUrl = siteUrl(`${offer.path}/merci?i=${intentId}`);
+    // Kit après achat (guide PDF + 3 fiches démo fixes) : désactivé tant que src/config/kit.json n'est pas validé.
+    const kit = kitEnabled() ? kitLinks(siteUrl, intentId) : null;
     const mail =
       offer.key === "extrait"
         ? extraitDeliveryEmail({
@@ -692,8 +695,9 @@ async function processGuideSale(
             whatsappUrl: whatsappLink(merciWhatsappText({ product: "l'Extrait du Catalogue Premium", code: orderCode(intentId), name }), WHATSAPP_BUSINESS_NUMBER),
             // Extrait en page web (lien personnel, 23 nov. 2026).
             webUrl: siteUrl(`/mon-extrait/${intentId}`),
+            kit,
           })
-        : guideDeliveryEmail({ name, downloadUrl, thanksUrl, announcedModels: GUIDE.announcedModels, webUrl: siteUrl(`/mon-guide/${intentId}`) });
+        : guideDeliveryEmail({ name, downloadUrl, thanksUrl, announcedModels: GUIDE.announcedModels, webUrl: siteUrl(`/mon-guide/${intentId}`), kit });
     await sendEmail({ to, ...mail, template: `${offer.key}_livraison` });
     await recordProspectEvent({
       email: to,

@@ -1,0 +1,9 @@
+{
+  "_note": "Kit après achat (guide PDF + 3 fiches démo fixes). Tant que enabled est false, les emails de livraison restent inchangés. Passer à true seulement après l'accord de Tao sur l'aperçu ET le dépôt des PDF dans R2 (workflow « Fiches démo (PDF) »).",
+  "enabled": false,
+  "fiches": [
+    { "code": "V3-001", "label": "Villa 3 chambres", "source": "scripts/extrait/pages/v3-001.pdf", "r2Key": "private/kit/fiche-V3-001.pdf", "fileName": "Fiche-V3-001-WooPlans.pdf" },
+    { "code": "D4-006", "label": "Duplex 4 chambres", "source": "scripts/extrait/pages/d4-006.pdf", "r2Key": "private/kit/fiche-D4-006.pdf", "fileName": "Fiche-D4-006-WooPlans.pdf" },
+    { "code": "V4-001", "label": "Villa 4 chambres", "source": "scripts/extrait/pages/v4-001.pdf", "r2Key": "private/kit/fiche-V4-001.pdf", "fileName": "Fiche-V4-001-WooPlans.pdf" }
+  ]
+}

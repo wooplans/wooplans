@@ -1,0 +1,37 @@
+name: Fiches démo (PDF)
+
+# Dépose dans R2 les 3 fiches démo fixes du kit après achat (src/config/kit.json : fiches[].source -> r2Key),
+# servies aux acheteurs du guide et de l'extrait par /api/kit/<achat>/<code>. Manuel : rien n'est publié sans accord.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Déposer les fiches dans R2 (sinon : contrôle des fichiers seulement)"
+        type: boolean
+        default: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Contrôle des fichiers
+        run: |
+          node -e "
+          const k=require('./src/config/kit.json');
+          for (const f of k.fiches) { const s=require('fs').statSync(f.source).size; console.log(f.code, f.source, (s/1e6).toFixed(1)+' Mo'); }"
+      - name: Dépôt dans R2
+        if: inputs.publish
+        run: |
+          node -e "
+          const k=require('./src/config/kit.json');
+          for (const f of k.fiches) console.log(f.source+' '+f.r2Key);" | while read SRC KEY; do
+            npx --yes wrangler@4 r2 object put "plans-catalogue-images/$KEY" --file "$SRC" --content-type application/pdf --remote
+          done
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

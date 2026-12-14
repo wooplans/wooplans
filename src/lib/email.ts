@@ -736,6 +736,30 @@ ${button(p.loginUrl, "Voir les nouveaux modèles")}
 
 /* ─────────────── Guide WooPlans des maisons (1 900 FCFA) ─────────────── */
 
+/** Bloc « kit » des emails de livraison (guide PDF + 3 fiches démo du Catalogue Premium). */
+export type KitEmail = { guideUrl: string; fiches: { code: string; label: string; url: string }[] };
+
+function kitBlock(k: KitEmail, opts: { withGuide: boolean }) {
+  const fiches = k.fiches
+    .map((f) => `<li style="margin:0 0 8px"><a href="${f.url}" style="color:#0F5B59;font-weight:700">Fiche ${escape(f.code)}</a> · ${escape(f.label)}</li>`)
+    .join("");
+  return `<div style="margin:24px 0;padding:18px;border:1px solid #E5E7EB;border-radius:14px;background:#F9FAFB">
+<p style="margin:0 0 6px;font-weight:700">🎁 3 fiches du Catalogue Premium, pour voir ce qu'il contient</p>
+<p style="margin:0 0 12px;font-size:14px">Chaque fiche montre le plan de distribution coté et le devis poste par poste d'une maison. Ouvrez-les à votre rythme, sur votre téléphone ou votre ordinateur :</p>
+<ul style="margin:0;padding-left:20px">${fiches}</ul>
+${opts.withGuide ? `<p style="margin:12px 0 0;font-size:14px">En plus : <a href="${k.guideUrl}" style="color:#0F5B59;font-weight:700">votre Guide WooPlans des maisons (PDF)</a>.</p>` : ""}
+</div>`;
+}
+
+function kitText(k: KitEmail, opts: { withGuide: boolean }) {
+  return [
+    "3 fiches du Catalogue Premium, pour voir ce qu'il contient (plan de distribution coté et devis poste par poste) :",
+    ...k.fiches.map((f) => `- Fiche ${f.code} (${f.label}) : ${f.url}`),
+    ...(opts.withGuide ? [`Votre Guide WooPlans des maisons (PDF) : ${k.guideUrl}`] : []),
+  ].join("\n");
+}
+
+
 /** Livraison du guide, juste après le paiement : lien de téléchargement personnel. */
 export function guideDeliveryEmail(p: {
   name?: string | null;
@@ -744,28 +768,32 @@ export function guideDeliveryEmail(p: {
   announcedModels: number;
   /** Guide en page web (/mon-guide/<achat>, 9 déc. 2026) : bouton principal, le PDF en second. */
   webUrl?: string | null;
+  /** Kit (src/config/kit.json) : le PDF devient le bouton principal, suivi des 3 fiches démo. */
+  kit?: KitEmail | null;
 }) {
   const subject = "Votre Guide WooPlans des maisons est prêt";
   const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
   const body = `<p>${hello}</p><p>Merci pour votre achat ! Voici votre <strong>Guide WooPlans des maisons</strong> : ${p.announcedModels} villas et duplex, avec la surface, le terrain conseillé et le budget de construction de chacun.</p>
-${p.webUrl ? `${button(p.webUrl, "Ouvrir mon guide")}<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Vous préférez le PDF ? <a href="${p.downloadUrl}" style="color:#0F5B59">Télécharger le guide</a>.</p>` : `${button(p.downloadUrl, "Télécharger mon guide (PDF)")}
+${p.kit ? `${button(p.downloadUrl, "Télécharger mon guide (PDF)")}<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Vous préférez le lire en ligne ? <a href="${p.webUrl ?? p.downloadUrl}" style="color:#0F5B59">Ouvrir le guide</a>.</p>` : p.webUrl ? `${button(p.webUrl, "Ouvrir mon guide")}<p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Vous préférez le PDF ? <a href="${p.downloadUrl}" style="color:#0F5B59">Télécharger le guide</a>.</p>` : `${button(p.downloadUrl, "Télécharger mon guide (PDF)")}
 <p style="color:#6B7280;font-size:13px;margin-top:-8px">Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.</p>`}
 <p><strong>Pour bien commencer :</strong></p>${bulletList([
     "Allez à la tranche de budget qui correspond à votre projet.",
     "Vérifiez la surface de terrain conseillée pour chaque modèle.",
     "Notez vos 3 favoris sur la page prévue à la fin du guide.",
   ])}
+${p.kit ? kitBlock(p.kit, { withGuide: false }) : ""}
 <p>Un modèle vous plaît ? Les plans de distribution et le devis poste par poste de chaque modèle sont dans le Catalogue Premium : tout est expliqué sur <a href="${p.thanksUrl}" style="color:#0F5B59;font-weight:600">votre page de confirmation</a>.</p>
 <p>Tao, fondateur de WooPlans</p>`;
   const text = [
     p.name ? `Bonjour ${p.name},` : "Bonjour,",
     `Merci pour votre achat ! Voici votre Guide WooPlans des maisons : ${p.announcedModels} villas et duplex, avec la surface, le terrain conseillé et le budget de construction de chacun.`,
-    p.webUrl ? `Ouvrir mon guide : ${p.webUrl}` : `Télécharger : ${p.downloadUrl}`,
-    p.webUrl ? `Version PDF : ${p.downloadUrl}` : "Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.",
+    p.kit ? `Télécharger mon guide (PDF) : ${p.downloadUrl}` : p.webUrl ? `Ouvrir mon guide : ${p.webUrl}` : `Télécharger : ${p.downloadUrl}`,
+    p.kit ? (p.webUrl ? `Version en ligne : ${p.webUrl}` : "") : p.webUrl ? `Version PDF : ${p.downloadUrl}` : "Ce lien est personnel. Gardez cet email : il vous permet de retélécharger le guide.",
     "Pour bien commencer : allez à votre tranche de budget, vérifiez le terrain conseillé, notez vos 3 favoris.",
+    ...(p.kit ? [kitText(p.kit, { withGuide: false })] : []),
     `Un modèle vous plaît ? Les plans de distribution et le devis de chaque modèle sont dans le Catalogue Premium : ${p.thanksUrl}`,
     "Tao, fondateur de WooPlans",
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
   return { subject, html: layout(subject, body), text };
 }
 
@@ -773,7 +801,7 @@ ${p.webUrl ? `${button(p.webUrl, "Ouvrir mon guide")}<p style="color:#6B7280;fon
  * Livraison de l'Extrait du Catalogue Premium (1 900 FCFA). Depuis le 23 nov. 2026 (décision de Tao), l'extrait se reçoit
  * sur WhatsApp : le bouton vert est le seul gros bouton, la page web de l'extrait reste en lien de secours (sans WhatsApp).
  */
-export function extraitDeliveryEmail(p: { name?: string | null; downloadUrl: string; thanksUrl: string; models: number; whatsappUrl?: string | null; webUrl?: string | null }) {
+export function extraitDeliveryEmail(p: { name?: string | null; downloadUrl: string; thanksUrl: string; models: number; whatsappUrl?: string | null; webUrl?: string | null; kit?: KitEmail | null }) {
   const subject = "Votre Extrait du Catalogue Premium vous attend sur WhatsApp";
   const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
   const fallback = p.webUrl ?? p.downloadUrl;
@@ -782,15 +810,18 @@ export function extraitDeliveryEmail(p: { name?: string | null; downloadUrl: str
 <p>Un clic sur le bouton : WhatsApp s'ouvre avec le message déjà écrit (avec votre numéro de commande), il vous suffit de l'envoyer. C'est aussi sur WhatsApp que vous recevez votre prix réservé sur le Catalogue Premium et les conseils de nos architectes pour votre projet.</p>
 ${whatsappButton(p.whatsappUrl, "Recevoir mon extrait sur WhatsApp")}
 <p style="color:#6B7280;font-size:13px">Pas de WhatsApp ? <a href="${fallback}" style="color:#0F5B59;font-weight:600">Voir mon extrait en ligne</a>. Ce lien est personnel.</p>
+${p.kit ? kitBlock(p.kit, { withGuide: true }) : ""}
 <p>Tao, fondateur de WooPlans</p>`
     : `<p>${hello}</p><p>Merci pour votre achat ! Voici votre <strong>Extrait du Catalogue Premium</strong> : ${p.models} maisons avec le plan de distribution et le devis poste par poste de chacune.</p>
 ${button(fallback, "Voir mon extrait")}
+${p.kit ? kitBlock(p.kit, { withGuide: true }) : ""}
 <p>Tao, fondateur de WooPlans</p>`;
   const text = [
     p.name ? `Bonjour ${p.name},` : "Bonjour,",
     `Merci pour votre achat ! Votre Extrait du Catalogue Premium (${p.models} maisons, plan de distribution et devis poste par poste) vous attend sur WhatsApp.`,
     p.whatsappUrl ? `Recevoir mon extrait sur WhatsApp (le message est déjà écrit, il suffit de l'envoyer) : ${p.whatsappUrl}` : "",
     `Pas de WhatsApp ? Voir mon extrait en ligne : ${fallback}`,
+    p.kit ? kitText(p.kit, { withGuide: true }) : "",
     "Tao, fondateur de WooPlans",
   ]
     .filter(Boolean)
