@@ -4,12 +4,14 @@
  *  - réservé = promo flash (décision de Tao du 8 déc. 2026) : 19 000 FCFA pour les acheteurs de l'extrait ou du guide,
  *    un seul jour, J2 de minuit à minuit (UTC, heure d'Abidjan) ; avant, ils voient le prix public. Tao peut rouvrir
  *    l'offre 24 h à la main (« deuxième chance ») ;
- *  - promo : 19 000 FCFA, seulement pendant une promo datée de src/config/catalogue.json (« promos »).
+ *  - promo : 19 000 FCFA, seulement pendant une promo datée de src/config/catalogue.json (« promos ») ;
+ *  - upsell = offre de bienvenue (test de Tao, 17 déc. 2026) : 9 900 FCFA pendant 72 h après l'achat de l'extrait à
+ *    4 900 FCFA (montant payé >= upsell.minLeadAmount) ; inactive tant que upsell.productId est vide.
  * Chaque prix est un produit Chariow relié au Pulse : CP 39K, CP 29K (réservé, depuis le 26 nov. 2026), CP 19K,
  * et « Catalogue Premium » (prd_9cbatg, 37 864) pour les pays UEMOA.
  */
 
-export type Tier = "public" | "reserved" | "promo";
+export type Tier = "public" | "reserved" | "promo" | "upsell";
 
 export type PromoWindow = { id: string; from: string; to: string };
 
@@ -19,6 +21,8 @@ export type CatalogueConfig = {
   reserved: { price: number; productId: string; days: number };
   promo: { price: number; productId: string };
   promos: PromoWindow[];
+  /** Offre de bienvenue après l'extrait : prix, produit Chariow (vide = désactivée), durée depuis l'achat, montant minimum payé. */
+  upsell?: { price: number; productId: string; hours: number; minLeadAmount: number };
   /** Pays du franc CFA d'Afrique de l'Ouest (XOF) : Chariow convertit le prix XAF avec ~3 % de marge
    *  (39 000 → 40 170). Produit au prix public / 1,03 (37 864) pour qu'ils voient 39 000 au paiement (Tao, 26 nov. 2026). */
   uemoa?: { productId: string; countries: string[] };
@@ -63,10 +67,20 @@ export function activePromo(promos: PromoWindow[], id: string | null | undefined
   return now.getTime() >= from && now.getTime() < to ? promo : null;
 }
 
+/** Fin de l'offre de bienvenue d'un achat de l'extrait, si elle s'applique à ce montant (null sinon ou si désactivée). */
+export function upsellDeadline(cfg: CatalogueConfig, purchase: { at: Date; amount: number } | null): Date | null {
+  const u = cfg.upsell;
+  if (!u || !u.productId.trim() || !purchase || purchase.amount < u.minLeadAmount) return null;
+  return new Date(purchase.at.getTime() + u.hours * 3_600_000);
+}
+
 export type Offer = { tier: Tier; price: number; productId: string; until: Date | null };
 
-/** Prix proposé : promo datée, sinon prix réservé encore valable, sinon prix public. */
-export function chooseOffer(cfg: CatalogueConfig, input: { reservedUntil?: Date | null; promo?: PromoWindow | null }, now = new Date()): Offer {
+/** Prix proposé : offre de bienvenue en cours, sinon promo datée, sinon prix réservé encore valable, sinon prix public. */
+export function chooseOffer(cfg: CatalogueConfig, input: { reservedUntil?: Date | null; promo?: PromoWindow | null; upsellUntil?: Date | null }, now = new Date()): Offer {
+  if (cfg.upsell && cfg.upsell.productId.trim() && input.upsellUntil && input.upsellUntil.getTime() > now.getTime()) {
+    return { tier: "upsell", price: cfg.upsell.price, productId: cfg.upsell.productId.trim(), until: input.upsellUntil };
+  }
   if (input.promo) {
     return { tier: "promo", price: cfg.promo.price, productId: cfg.promo.productId, until: new Date(Date.parse(`${input.promo.to}T00:00:00Z`) + DAY) };
   }
@@ -85,7 +99,7 @@ export function productForCountry(cfg: CatalogueConfig, offer: Offer, countryCod
 
 /** Tous les produits Chariow du catalogue (ventes reconnues par le Pulse). */
 export function offerProductIds(cfg: CatalogueConfig): string[] {
-  return [cfg.productId, cfg.reserved.productId, cfg.promo.productId, cfg.uemoa?.productId || ""].filter(Boolean);
+  return [cfg.productId, cfg.reserved.productId, cfg.promo.productId, cfg.upsell?.productId.trim() || "", cfg.uemoa?.productId || ""].filter(Boolean);
 }
 
 /** « dimanche 29 novembre à minuit » (date affichée aux acheteurs, heure d'Abidjan = UTC). */

@@ -69,7 +69,7 @@ export async function GET(request: Request) {
   let promo: Awaited<ReturnType<typeof offerFor>>["offer"] | null = null;
   if (token || url.searchParams.get("promo")) {
     const { offer } = await offerFor({ token, promo: url.searchParams.get("promo") }).catch(() => ({ offer: null }));
-    if (offer?.tier === "reserved") {
+    if (offer?.tier === "reserved" || offer?.tier === "upsell") {
       return new Response(null, { status: 302, headers: { Location: `/extrait-catalogue-premium/catalogue${url.search}`, "Cache-Control": "no-store" } });
     }
     if (offer?.tier === "promo" && offer.until) promo = offer;

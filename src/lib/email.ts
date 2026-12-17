@@ -770,27 +770,44 @@ ${p.webUrl ? `${button(p.webUrl, "Ouvrir mon guide")}<p style="color:#6B7280;fon
 }
 
 /**
- * Livraison de l'Extrait du Catalogue Premium (1 900 FCFA). Depuis le 23 nov. 2026 (décision de Tao), l'extrait se reçoit
+ * Livraison de l'Extrait du Catalogue Premium. Offre de bienvenue (test du 17 déc. 2026) : le Catalogue Premium à
+ * 9 900 FCFA pendant 72 h, annoncé dès cet email (les acheteurs qui passent au catalogue le font souvent dans l'heure). Depuis le 23 nov. 2026 (décision de Tao), l'extrait se reçoit
  * sur WhatsApp : le bouton vert est le seul gros bouton, la page web de l'extrait reste en lien de secours (sans WhatsApp).
  */
-export function extraitDeliveryEmail(p: { name?: string | null; downloadUrl: string; thanksUrl: string; models: number; whatsappUrl?: string | null; webUrl?: string | null }) {
+export function extraitDeliveryEmail(p: {
+  name?: string | null;
+  downloadUrl: string;
+  thanksUrl: string;
+  models: number;
+  whatsappUrl?: string | null;
+  webUrl?: string | null;
+  /** Offre de bienvenue : « 9 900 FCFA », prix public barré, date de fin, nombre de maisons du catalogue. */
+  upsell?: { price: string; strike: string; until: string; total: number } | null;
+}) {
   const subject = "Votre Extrait du Catalogue Premium vous attend sur WhatsApp";
   const hello = p.name ? `Bonjour ${escape(p.name)},` : "Bonjour,";
   const fallback = p.webUrl ?? p.downloadUrl;
+  const upsellText = p.upsell
+    ? `Offre de bienvenue : le Catalogue Premium complet (${p.upsell.total} maisons avec plan et devis) à ${p.upsell.price} au lieu de ${p.upsell.strike}, jusqu'au ${p.upsell.until}.`
+    : "";
+  const upsellHtml = p.upsell
+    ? `<p style="background:#FFF7E6;border-radius:8px;padding:12px"><strong>${escape(upsellText)}</strong><br><a href="${fallback}" style="color:#0F5B59;font-weight:600">Voir l'offre</a></p>`
+    : "";
   const body = p.whatsappUrl
     ? `<p>${hello}</p><p>Merci pour votre achat ! Votre <strong>Extrait du Catalogue Premium</strong> (${p.models} maisons, avec le plan de distribution et le devis poste par poste de chacune) vous attend sur WhatsApp.</p>
 <p>Un clic sur le bouton : WhatsApp s'ouvre avec le message déjà écrit (avec votre numéro de commande), il vous suffit de l'envoyer. C'est aussi sur WhatsApp que vous recevez votre prix réservé sur le Catalogue Premium et les conseils de nos architectes pour votre projet.</p>
 ${whatsappButton(p.whatsappUrl, "Recevoir mon extrait sur WhatsApp")}
 <p style="color:#6B7280;font-size:13px">Pas de WhatsApp ? <a href="${fallback}" style="color:#0F5B59;font-weight:600">Voir mon extrait en ligne</a>. Ce lien est personnel.</p>
-<p>Tao, fondateur de WooPlans</p>`
+${upsellHtml}<p>Tao, fondateur de WooPlans</p>`
     : `<p>${hello}</p><p>Merci pour votre achat ! Voici votre <strong>Extrait du Catalogue Premium</strong> : ${p.models} maisons avec le plan de distribution et le devis poste par poste de chacune.</p>
 ${button(fallback, "Voir mon extrait")}
-<p>Tao, fondateur de WooPlans</p>`;
+${upsellHtml}<p>Tao, fondateur de WooPlans</p>`;
   const text = [
     p.name ? `Bonjour ${p.name},` : "Bonjour,",
     `Merci pour votre achat ! Votre Extrait du Catalogue Premium (${p.models} maisons, plan de distribution et devis poste par poste) vous attend sur WhatsApp.`,
     p.whatsappUrl ? `Recevoir mon extrait sur WhatsApp (le message est déjà écrit, il suffit de l'envoyer) : ${p.whatsappUrl}` : "",
     `Pas de WhatsApp ? Voir mon extrait en ligne : ${fallback}`,
+    upsellText ? `${upsellText} Voir l'offre : ${fallback}` : "",
     "Tao, fondateur de WooPlans",
   ]
     .filter(Boolean)
@@ -951,6 +968,8 @@ export function extraitSequenceEmail(p: {
   until: string | null;
   /** « ce soir à minuit » le dernier jour, sinon « le … ». */
   ends?: string;
+  /** Offre de bienvenue (72 h après l'extrait à 4 900) au lieu de la promo flash d'un jour. */
+  upsell?: boolean;
   models: number;
   extraitModels: number;
   unsubscribe: string;
@@ -983,7 +1002,9 @@ export function extraitSequenceEmail(p: {
         `Votre extrait vous a montré ${p.extraitModels} maisons avec leur plan de distribution et leur devis poste par poste.`,
         `Le Catalogue Premium contient nos ${p.models} villas et duplex, toutes au même format.`,
         p.until
-          ? `Comme acheteur de l'extrait, votre prix est réservé : ${p.reservedPrice} au lieu de ${strike}, jusqu'au ${p.until}.`
+          ? p.upsell
+            ? `Offre de bienvenue, réservée aux acheteurs de l'extrait : le catalogue complet à ${p.reservedPrice} au lieu de ${strike}, jusqu'au ${p.until}.`
+            : `Comme acheteur de l'extrait, votre prix est réservé : ${p.reservedPrice} au lieu de ${strike}, jusqu'au ${p.until}.`
           : `Le catalogue complet est à ${p.publicPrice}, paiement unique.`,
       ];
       if (!p.downloaded && p.downloadUrl) paragraphs.push(`Vous n'avez pas encore ouvert votre extrait ? Le voici : ${p.downloadUrl}`);
@@ -1000,6 +1021,15 @@ export function extraitSequenceEmail(p: {
       cta = { href: p.catalogueUrl, label: "Obtenir le Catalogue Premium" };
       break;
     case "dernier":
+      if (p.upsell) {
+        subject = `Votre offre de bienvenue se termine ${p.ends ?? `le ${p.until}`}`;
+        paragraphs = [
+          `Votre offre de bienvenue se termine ${p.ends ?? `le ${p.until}`} : le Catalogue Premium à ${p.reservedPrice} au lieu de ${strike}, avec les ${p.models} plans de maison et leur devis poste par poste.`,
+          "Accès tout de suite après le paiement, par Mobile Money (Orange Money, MTN MoMo, Wave, Moov Money) ou carte bancaire.",
+        ];
+        cta = { href: p.catalogueUrl, label: `Débloquer les ${p.models} maisons à ${p.reservedPrice}` };
+        break;
+      }
       // Promo flash d'un jour (Tao, 8 déc. 2026).
       subject = rises ? `Promo flash : le Catalogue Premium à ${p.reservedPrice}, aujourd'hui seulement` : "Dernier rappel : le Catalogue Premium";
       paragraphs = [

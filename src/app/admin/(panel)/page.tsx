@@ -108,7 +108,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </Link>
 
       <section className="card mt-6 p-5">
-        <h2 className="text-sm font-semibold">Offres d&apos;entrée à 1 900 FCFA → Catalogue Premium</h2>
+        <h2 className="text-sm font-semibold">Offres d&apos;entrée (guide, extrait) → Catalogue Premium</h2>
         <p className="mt-1 text-xs text-muted">
           Cohorte : acheteurs de la période. Converti = achat du catalogue après l&apos;offre d&apos;entrée, même email ou même numéro.
         </p>

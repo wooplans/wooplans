@@ -30,7 +30,7 @@ export function ExtraitOffer({
     : `${EXTRAIT_SUITE_PATH}?utm_source=mon_extrait&utm_medium=page&utm_campaign=extrait_web`;
   return (
     <div className={`rounded-2xl bg-primary text-white ${compact ? "p-4" : "p-5 md:p-6"}`}>
-      <p className="text-xs font-bold uppercase tracking-wide text-highlight">{offer.tier === "reserved" ? "⚡ Promo flash, aujourd&apos;hui seulement" : reserved ? "⚡ Promo spéciale" : "Catalogue Premium"}</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-highlight">{offer.tier === "reserved" ? "⚡ Promo flash, aujourd&apos;hui seulement" : offer.tier === "upsell" ? "⚡ Offre de bienvenue" : reserved ? "⚡ Promo spéciale" : "Catalogue Premium"}</p>
       <p className="mt-1 font-semibold">{guide ? `Le plan coté et le devis poste par poste de chacune des ${total} maisons` : `Débloquez les plans et devis des ${total} maisons`}</p>
       <p className="mt-2 flex flex-wrap items-end gap-x-3">
         <span className="text-3xl font-bold">{formatFcfa(offer.price)}</span>

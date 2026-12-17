@@ -30,7 +30,7 @@ export function cataloguePrice(): number {
 
 /** Les trois prix du catalogue (public, réservé aux acheteurs de l'extrait ou du guide, promo datée). */
 export function catalogueOfferPrices(): number[] {
-  return [catalogue.price, catalogue.reserved.price, catalogue.promo.price];
+  return [catalogue.price, catalogue.reserved.price, catalogue.promo.price, ...(catalogue.upsell?.productId.trim() ? [catalogue.upsell.price] : [])];
 }
 
 /** Prix réservé aux acheteurs de l'extrait ou du guide (promo flash, J2 après leur achat). */

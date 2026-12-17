@@ -119,3 +119,30 @@ test("pays UEMOA : prix public payé via le produit à 37 864 (39 000 XOF affich
   assert.ok(offerProductIds(cfg).includes("prd_uemoa"));
   assert.equal(productForCountry({ ...cfg, uemoa: { productId: "", countries: ["CI"] } }, pub, "CI"), "prd_pub");
 });
+
+test("offre de bienvenue : 9 900 FCFA pendant 72 h après l'extrait à 4 900, prioritaire, inactive sans produit", async () => {
+  const { upsellDeadline } = await import("../src/lib/catalogue-offer-rules.ts");
+  const withUpsell: CatalogueConfig = { ...cfg, upsell: { price: 9900, productId: "prd_up", hours: 72, minLeadAmount: 4500 } };
+  const at = new Date("2026-12-18T10:00:00Z");
+  const until = upsellDeadline(withUpsell, { at, amount: 4900 });
+  assert.equal(until?.toISOString(), "2026-12-21T10:00:00.000Z");
+  // Extrait à 1 900 (ancien prix) : pas d'offre de bienvenue.
+  assert.equal(upsellDeadline(withUpsell, { at, amount: 1900 }), null);
+  // Produit Chariow pas encore renseigné : désactivée.
+  assert.equal(upsellDeadline({ ...withUpsell, upsell: { ...withUpsell.upsell!, productId: " " } }, { at, amount: 4900 }), null);
+  const promo = activePromo(cfg.promos, "noel", new Date("2026-12-21T09:00:00Z"));
+  const offer = chooseOffer(withUpsell, { upsellUntil: until, promo, reservedUntil: new Date("2026-12-22T00:00:00Z") }, new Date("2026-12-21T09:00:00Z"));
+  assert.equal(offer.tier, "upsell");
+  assert.equal(offer.price, 9900);
+  assert.equal(offer.productId, "prd_up");
+  // Après 72 h : retour aux autres prix.
+  assert.equal(chooseOffer(withUpsell, { upsellUntil: until }, new Date("2026-12-21T10:00:01Z")).tier, "public");
+  assert.ok(offerProductIds(withUpsell).includes("prd_up"));
+});
+
+test("config : offre de bienvenue 9 900 FCFA, 72 h", () => {
+  const conf = JSON.parse(readFileSync(new URL("../src/config/catalogue.json", import.meta.url), "utf8"));
+  assert.equal(conf.upsell.price, 9900);
+  assert.equal(conf.upsell.hours, 72);
+  assert.ok(conf.upsell.minLeadAmount > 1900 && conf.upsell.minLeadAmount <= 4900);
+});

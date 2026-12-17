@@ -5,7 +5,7 @@ import { pixelPurchase } from "@/lib/pixel";
 import { phCapture } from "@/lib/posthog-browser";
 import { StickyOfferBar } from "@/components/StickyOfferBar";
 
-type Status = { status: "unknown" | "started" | "paid" | "failed" | "abandoned" | "gift"; download?: string | null; track?: boolean; waText?: string | null; reserved?: { until: string; label: string } | null };
+type Status = { status: "unknown" | "started" | "paid" | "failed" | "abandoned" | "gift"; download?: string | null; track?: boolean; waText?: string | null; reserved?: { until: string; label: string; price?: number; upsell?: boolean } | null };
 
 /**
  * Page de remerciement du guide : deux choses seulement, livrer le guide puis présenter le Catalogue Premium
@@ -230,11 +230,11 @@ export function GuideThanks(props: {
               <p className="text-white/85">
                 <strong className="text-white">{props.cataloguePrice}</strong> au lieu de <span className="line-through">{props.strikePrice}</span> · paiement unique · version numérique (espace en ligne + fiches PDF)
               </p>
-            ) : data?.reserved && props.reservedPrice ? (
+            ) : data?.reserved && (props.reservedPrice || data.reserved.price) ? (
               <p className="text-white/85">
                 Prix public : {props.cataloguePrice} ·{" "}
                 <strong className="text-white">
-                  Promo flash : {props.reservedPrice} jusqu&apos;au {data.reserved.label}
+                  {data.reserved.upsell ? "Offre de bienvenue" : "Promo flash"} : {data.reserved.price ? `${data.reserved.price.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ")} FCFA` : props.reservedPrice} jusqu&apos;au {data.reserved.label}
                 </strong>{" "}
                 · paiement unique · version numérique (espace en ligne + fiches PDF)
               </p>

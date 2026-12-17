@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import catalogue from "@/config/catalogue.json";
 import { getDb, schema } from "@/db";
-import { activePromo, chooseOffer, offerProductIds, reservedOpen, reservedUntil, type CatalogueConfig, type Offer } from "@/lib/catalogue-offer-rules";
-import { leadProductIds } from "@/lib/lead-offers";
+import { activePromo, chooseOffer, offerProductIds, reservedOpen, reservedUntil, upsellDeadline, type CatalogueConfig, type Offer } from "@/lib/catalogue-offer-rules";
+import { LEAD_OFFERS, leadProductIds } from "@/lib/lead-offers";
 import { normalizeEmail } from "@/lib/members";
 import { isCustomer } from "@/lib/prospects";
 
@@ -56,6 +56,37 @@ export async function reservedUntilForEmail(email: string | null | undefined): P
   return until;
 }
 
+/** Dernier achat payé de l'extrait (date et montant) : l'offre de bienvenue dépend du montant payé (4 900 FCFA). */
+async function extraitPurchase(email: string): Promise<{ at: Date; amount: number } | null> {
+  const productId = LEAD_OFFERS.extrait.productId;
+  if (!productId) return null;
+  const sale = await getDb().query.sales.findFirst({
+    where: and(eq(schema.sales.email, email), eq(schema.sales.status, "completed"), eq(schema.sales.productId, productId)),
+    orderBy: desc(schema.sales.occurredAt),
+    columns: { occurredAt: true, amount: true },
+  });
+  return sale ? { at: sale.occurredAt, amount: sale.amount } : null;
+}
+
+/** Fin de l'offre de bienvenue (9 900 FCFA, 72 h après l'extrait à 4 900) si elle est en cours ; null sinon ou déjà client. */
+export async function upsellUntilForEmail(email: string | null | undefined, now = new Date()): Promise<Date | null> {
+  const key = normalizeEmail(email || "");
+  if (!key || !CATALOGUE.upsell?.productId.trim()) return null;
+  const until = upsellDeadline(CATALOGUE, await extraitPurchase(key));
+  if (!until || until.getTime() <= now.getTime()) return null;
+  const prospect = await getDb().query.prospects.findFirst({ where: eq(schema.prospects.email, key), columns: { phone: true } });
+  if (await isCustomer(key, prospect?.phone)) return null;
+  return until;
+}
+
+/** Offre réservée en cours d'un email (pages merci, relances) : offre de bienvenue, sinon promo flash J2. */
+export async function buyerOfferForEmail(email: string | null | undefined, now = new Date()): Promise<Offer | null> {
+  const upsellUntil = await upsellUntilForEmail(email, now);
+  const reservedUntil = upsellUntil ? null : await reservedUntilForEmail(email);
+  if (!upsellUntil && !reservedUntil) return null;
+  return chooseOffer(CATALOGUE, { upsellUntil, reservedUntil }, now);
+}
+
 /** Fiche prospect d'un lien personnel ou du cookie (identifiant aléatoire de la fiche). */
 export async function prospectByToken(token: string | null | undefined) {
   const id = (token || "").trim();
@@ -64,13 +95,15 @@ export async function prospectByToken(token: string | null | undefined) {
 }
 
 /**
- * Offre d'une personne : promo datée (?promo=), sinon prix réservé si on la reconnaît (jeton, puis email),
+ * Offre d'une personne : offre de bienvenue après l'extrait à 4 900, sinon promo datée (?promo=), sinon prix réservé si on la reconnaît (jeton, puis email),
  * sinon prix public.
  */
 export async function offerFor(input: { token?: string | null; email?: string | null; promo?: string | null }, now = new Date()) {
   const promo = activePromo(CATALOGUE.promos, input.promo, now);
   const prospect = await prospectByToken(input.token);
-  let until = prospect ? await reservedUntilForEmail(prospect.email) : null;
-  if (!until && input.email) until = await reservedUntilForEmail(input.email);
-  return { offer: chooseOffer(CATALOGUE, { reservedUntil: until, promo }, now), prospect };
+  let upsellUntil = prospect ? await upsellUntilForEmail(prospect.email, now) : null;
+  if (!upsellUntil && input.email) upsellUntil = await upsellUntilForEmail(input.email, now);
+  let until = !upsellUntil && prospect ? await reservedUntilForEmail(prospect.email) : null;
+  if (!upsellUntil && !until && input.email) until = await reservedUntilForEmail(input.email);
+  return { offer: chooseOffer(CATALOGUE, { reservedUntil: until, promo, upsellUntil }, now), prospect };
 }
