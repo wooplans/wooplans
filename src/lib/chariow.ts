@@ -1,5 +1,6 @@
 import catalogueConfig from "@/config/catalogue.json";
-import { offerProductIds, type CatalogueConfig } from "@/lib/catalogue-offer-rules";
+import { deadlineLabel, offerProductIds, upsellDeadline, type CatalogueConfig } from "@/lib/catalogue-offer-rules";
+import { countPublishedPlans, formatFcfa } from "@/lib/plans";
 import { normalizePhone, phoneCountry, type ChariowPhone } from "@/lib/phone";
 import { and, desc, eq, gte, isNotNull, isNull, ne, notInArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -692,6 +693,7 @@ async function processGuideSale(
             whatsappUrl: whatsappLink(merciWhatsappText({ product: "l'Extrait du Catalogue Premium", code: orderCode(intentId), name }), WHATSAPP_BUSINESS_NUMBER),
             // Extrait en page web (lien personnel, 23 nov. 2026).
             webUrl: siteUrl(`/mon-extrait/${intentId}`),
+            upsell: await deliveryUpsell(amount, values.occurredAt),
           })
         : guideDeliveryEmail({ name, downloadUrl, thanksUrl, announcedModels: GUIDE.announcedModels, webUrl: siteUrl(`/mon-guide/${intentId}`) });
     await sendEmail({ to, ...mail, template: `${offer.key}_livraison` });
@@ -882,4 +884,13 @@ async function attributeCatalogueSale(saleRowId: string, prospectId: string | un
     .update(schema.prospects)
     .set({ status: "converted", convertedAt: now, nextEmailAt: null, waNextAt: null, pipelineStage: "client", pipelineUpdatedAt: now, updatedAt: now })
     .where(eq(schema.prospects.id, prospect.id));
+}
+
+/** Offre de bienvenue annoncée dans l'email de livraison de l'extrait (achat à 4 900 FCFA, offre activée). */
+async function deliveryUpsell(amount: number, occurredAt: Date | null | undefined) {
+  const cfg = catalogueConfig as CatalogueConfig;
+  const until = upsellDeadline(cfg, { at: occurredAt ?? new Date(), amount });
+  if (!until || !cfg.upsell) return null;
+  const total = (await countPublishedPlans().catch(() => null)) ?? GUIDE.announcedModels;
+  return { price: formatFcfa(cfg.upsell.price), strike: formatFcfa(cfg.price), until: deadlineLabel(until), total };
 }

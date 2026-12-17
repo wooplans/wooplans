@@ -30,6 +30,9 @@ import {
 import { getSetting, setSetting } from "@/lib/settings";
 import { cataloguePrice, catalogueReservedIsDiscount, catalogueReservedPrice, catalogueStrikePrice, whatsappLink } from "@/lib/site";
 import { deadlineLabel, reservedOpen, reservedStart, reservedUntil } from "@/lib/catalogue-offer-rules";
+import catalogueConfig from "@/config/catalogue.json";
+// Import circulaire (catalogue-offer utilise isCustomer) : appelé seulement dans les fonctions, jamais au chargement.
+import { upsellUntilForEmail } from "@/lib/catalogue-offer";
 import { endsText, FLASH_DAY } from "@/lib/relance-schedule";
 import { optedOutEmails, unsubscribeHeaders, unsubscribeUrl } from "@/lib/unsubscribe";
 import { etape1AnchorPrice, etape1Bonus, etape1Price } from "@/lib/etapes";
@@ -568,9 +571,11 @@ export async function runProspectSequence(now = new Date()) {
     // Lien personnel /r/<fiche>.email : reconnaît la personne sur la page (son prix réservé et son compte à rebours).
     if (p.sequenceKind === "extrait") {
       const kind = extraitKindForStep(step);
-      const until = p.sequenceStartedAt ? reservedUntil(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY) : null;
+      // Offre de bienvenue (extrait à 4 900, test du 17 déc. 2026) : 9 900 FCFA pendant 72 h, à la place de la promo flash.
+      const upsellUntil = await upsellUntilForEmail(p.email, now).catch(() => null);
+      const until = upsellUntil ?? (p.sequenceStartedAt ? reservedUntil(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY) : null);
       // Promo flash (Tao, 8 déc. 2026 ; J2 depuis le 10 déc.) : un seul jour ; « active » seulement pendant ce jour (ou une réouverture).
-      const open = Boolean(p.sequenceStartedAt && reservedOpen(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY, now));
+      const open = Boolean(upsellUntil) || Boolean(p.sequenceStartedAt && reservedOpen(p.sequenceStartedAt, p.offerReopenUntil, FLASH_DAY, now));
       const active = open && until && until.getTime() > now.getTime() ? until : null;
       // Plus de rappel d'offre hors promo flash : avant elle, on attend l'email de la promo (J2) ; après, le formulaire « Mon projet ».
       if (kind === "rappel" || (!active && kind === "dernier")) {
@@ -603,11 +608,12 @@ export async function runProspectSequence(now = new Date()) {
         downloadUrl: lead ? siteUrl(`/api/guide/${lead.id}`) : null,
         catalogueUrl: siteUrl(`/r/${p.id}.email`),
         publicPrice: price,
-        reservedPrice: formatFcfa(catalogueReservedPrice()),
-        strikePrice: formatFcfa(catalogueStrikePrice()),
-        priceRises: catalogueReservedIsDiscount(),
+        reservedPrice: formatFcfa(upsellUntil && catalogueConfig.upsell ? catalogueConfig.upsell.price : catalogueReservedPrice()),
+        strikePrice: formatFcfa(upsellUntil ? cataloguePrice() : catalogueStrikePrice()),
+        priceRises: upsellUntil ? true : catalogueReservedIsDiscount(),
         until: label,
         ends: active && label ? endsText(active, label, now) : undefined,
+        upsell: Boolean(upsellUntil),
         models: planCount,
         extraitModels: EXTRAIT_MODELS,
         projectUrl: siteUrl(`/mon-projet/${p.id}?utm_source=email&utm_medium=sequence&utm_campaign=extrait_projet`),

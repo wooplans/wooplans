@@ -9,6 +9,7 @@ import { OWNER_EMAILS } from "@/lib/owner-emails";
 import { OFFRES, offreProductIds } from "@/lib/offres";
 import { guideProductId } from "@/lib/guide";
 import { LEAD_OFFERS } from "@/lib/lead-offers";
+import catalogueConfig from "@/config/catalogue.json";
 
 /** Produit Chariow du Guide des maisons (1 900 FCFA) : compté à part, jamais comme une vente du catalogue. */
 function extraitId() {
@@ -39,7 +40,9 @@ export function saleOffer(productId: string): { key: string; label: string; fich
   if (productId === etape1ProductId()) return { key: "etape1", label: `Plan et devis · étape 1 · ${etape1Price().toLocaleString("fr-FR")} FCFA`, fiche: true };
   if (productId === planDevisProductId()) return { key: "plan_seul", label: "Plan et devis seul (ancienne offre)", fiche: true };
   if (productId === guideId()) return { key: "guide", label: "Guide des maisons · 1 900 FCFA", fiche: false };
-  if (productId === extraitId()) return { key: "extrait", label: "Extrait du catalogue · 1 900 FCFA", fiche: false };
+  if (productId === extraitId()) return { key: "extrait", label: "Extrait du catalogue", fiche: false };
+  const upsell = catalogueConfig.upsell?.productId.trim();
+  if (upsell && productId === upsell) return { key: "catalogue_upsell", label: `Catalogue Premium · offre de bienvenue ${catalogueConfig.upsell.price.toLocaleString("fr-FR")} FCFA`, fiche: false };
   return { key: "catalogue", label: "Catalogue Premium seul (page de vente)", fiche: false };
 }
 

@@ -19,7 +19,8 @@ import { videoActivityByProspect } from "@/lib/videos";
 import { linkOrphanMessages } from "@/lib/conversation-ai";
 import { inChunks } from "@/lib/sql-chunks";
 import { catalogueReservedPrice, catalogueStrikePrice } from "@/lib/site";
-import { deadlineLabel, reservedUntil } from "@/lib/catalogue-offer-rules";
+import { deadlineLabel, reservedUntil, upsellDeadline, type CatalogueConfig } from "@/lib/catalogue-offer-rules";
+import catalogueConfig from "@/config/catalogue.json";
 import { currentStep, endsText, FLASH_DAY, greeting, offerMessagesOver, relanceDueAt, RELANCE_STEP_COUNT } from "@/lib/relance-schedule";
 import { waNumber } from "@/lib/whatsapp-rules";
 import { leadHeat, type HeatLevel } from "@/lib/lead-heat-rules";
@@ -51,8 +52,10 @@ export type RelanceItem = {
   intentId: string | null;
   step: RelanceStep;
   boughtAt: Date;
-  /** Fin du prix réservé (minuit de J2, ou réouverture de 24 h). */
+  /** Fin du prix réservé (minuit de J2, ou réouverture de 24 h), ou de l'offre de bienvenue (72 h). */
   reservedUntil: Date | null;
+  /** Offre de bienvenue (extrait à 4 900) : prix du catalogue proposé pendant 72 h ; null = promo flash habituelle. */
+  upsellPrice?: number | null;
   dueAt: Date;
   due: boolean;
   read: boolean;
@@ -103,18 +106,20 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
     40,
   );
   intents.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const [activity, videos, checkouts, inbound] = await Promise.all([
+  const [activity, videos, checkouts, inbound, upsells] = await Promise.all([
     extraitActivityByEmail(withPhone.map((r) => r.email)).catch(() => new Map()),
     videoActivityByProspect(withPhone.map((r) => r.id)).catch(() => new Map()),
     catalogueCheckoutsByEmail(withPhone.map((r) => r.email)).catch(() => new Map<string, Date>()),
     inboundCountByProspect(withPhone.map((r) => r.id)).catch(() => new Map<string, number>()),
+    upsellDeadlinesByEmail(withPhone.map((r) => r.email)).catch(() => new Map<string, Date>()),
   ]);
   const intentByEmail = new Map<string, (typeof intents)[number]>();
   for (const i of intents) if (i.email && !intentByEmail.has(i.email)) intentByEmail.set(i.email, i);
   const items = withPhone.map((r): RelanceItem => {
     const intent = intentByEmail.get(r.email);
     const boughtAt = intent?.createdAt ?? r.lastEventAt;
-    const until = reservedUntil(boughtAt, r.offerReopenUntil, FLASH_DAY);
+    const upsellUntil = upsells.get(r.email) ?? null;
+    const until = upsellUntil ?? reservedUntil(boughtAt, r.offerReopenUntil, FLASH_DAY);
     // Étape calée sur la date de fin de promo de la personne (leads arrivés avant les 5 messages : on avance).
     const step = Math.min(currentStep(r.waStep, boughtAt, until, now), RELANCE_STEP_COUNT) as RelanceStep;
     // Promo flash rouverte à la main : les messages 3 et 4 suivent la nouvelle date de fin.
@@ -131,6 +136,7 @@ export async function relanceQueue(now = new Date()): Promise<RelanceItem[]> {
       step,
       boughtAt,
       reservedUntil: until,
+      upsellPrice: upsellUntil ? catalogueConfig.upsell?.price ?? null : null,
       dueAt,
       due: dueAt.getTime() <= now.getTime(),
       read: Boolean(r.waReadAt),
@@ -206,6 +212,25 @@ export async function inboundCountByProspect(ids: string[]) {
   return new Map(rows.filter((r) => r.id).map((r) => [r.id!, Number(r.n)]));
 }
 
+/** Offre de bienvenue par email : fin des 72 h après un achat de l'extrait à 4 900 FCFA (si l'offre est activée). */
+async function upsellDeadlinesByEmail(emails: string[]): Promise<Map<string, Date>> {
+  const cfg = catalogueConfig as CatalogueConfig;
+  const productId = LEAD_OFFERS.extrait.productId;
+  const map = new Map<string, Date>();
+  if (!cfg.upsell?.productId.trim() || !productId || emails.length === 0) return map;
+  const rows = await inChunks(emails, (chunk) =>
+    getDb().query.sales.findMany({
+      where: and(inArray(schema.sales.email, chunk), eq(schema.sales.status, "completed"), eq(schema.sales.productId, productId)),
+      columns: { email: true, amount: true, occurredAt: true },
+    }),
+  );
+  for (const r of rows) {
+    const until = r.email ? upsellDeadline(cfg, { at: r.occurredAt, amount: r.amount }) : null;
+    if (r.email && until && (!map.has(r.email) || map.get(r.email)!.getTime() < until.getTime())) map.set(r.email, until);
+  }
+  return map;
+}
+
 /** Une seule personne de la file (lien de secours /admin/relances/envoyer) : 2 petites requêtes, pas toute la file. */
 export async function relanceItem(id: string) {
   const db = getDb();
@@ -220,13 +245,15 @@ export async function relanceItem(id: string) {
     columns: { id: true, ctaId: true, createdAt: true },
   });
   const boughtAt = intent?.createdAt ?? p.lastEventAt;
+  const upsellUntil = (await upsellDeadlinesByEmail([p.email]).catch(() => new Map<string, Date>())).get(p.email) ?? null;
   return {
     ...p,
     civilite: guessCivilite(p.name),
     offer: (intent?.ctaId === LEAD_OFFERS.extrait.ctaId ? "extrait" : "guide") as RelanceItem["offer"],
     intentId: intent?.id ?? null,
     boughtAt,
-    reservedUntil: reservedUntil(boughtAt, p.offerReopenUntil, FLASH_DAY),
+    reservedUntil: upsellUntil ?? reservedUntil(boughtAt, p.offerReopenUntil, FLASH_DAY),
+    upsellPrice: upsellUntil ? catalogueConfig.upsell?.price ?? null : null,
   };
 }
 
@@ -235,7 +262,7 @@ export async function relanceItem(id: string) {
  * `civilite` : celle choisie sur la carte quand le prénom n'a pas suffi ; sinon celle déduite du prénom.
  */
 export function relanceMessage(
-  item: Pick<RelanceItem, "id" | "name" | "offer" | "intentId" | "step" | "reservedUntil"> & { civilite?: Civilite | null; country?: string | null },
+  item: Pick<RelanceItem, "id" | "name" | "offer" | "intentId" | "step" | "reservedUntil" | "upsellPrice"> & { civilite?: Civilite | null; country?: string | null },
   modelsCount: number,
   now = new Date(),
 ) {
@@ -260,6 +287,15 @@ export function relanceMessage(
     return extrait
       ? `${hello}\n\nVous avez pu consulter vos ${EXTRAIT_MODELS} plans ? 🏠\n\nEn 45 secondes, voici ce que contient le Catalogue Premium : ${link}`
       : `${hello}\n\nVous avez pu consulter votre guide ? 🏠\n\nEn vidéo, voici ce que contient le Catalogue Premium : ${link}`;
+  }
+  // Offre de bienvenue (extrait à 4 900, 72 h) : vraie date de fin, jamais « aujourd'hui seulement ».
+  if (item.upsellPrice && item.reservedUntil && item.step >= 2) {
+    const offerPrice = `*${formatFcfa(item.upsellPrice)}*`;
+    const catalogue = formatFcfa(catalogueConfig.price);
+    const ends = endsText(item.reservedUntil, deadlineLabel(item.reservedUntil), now);
+    return item.step === 2
+      ? `🎁 *Offre de bienvenue* : le Catalogue Premium à ${offerPrice} au lieu de ${catalogue}, jusqu'au ${deadlineLabel(item.reservedUntil)}.\n\n${hello}\n\nLes ${models} plans de maison avec leur devis, accès tout de suite.\n\n👉 ${link}`
+      : `⏳ *Offre de bienvenue, dernières heures* : le Catalogue Premium à ${offerPrice} au lieu de ${catalogue}, jusqu'à ${ends === "ce soir à minuit" ? "ce soir minuit" : ends.replace(/^le /, "")}.\n\n${who ? `${who}, c'est` : "C'est"} le moment de débloquer les ${models} plans 👇\n\n👉 ${link}`;
   }
   if (item.step === 2) {
     // Tao (9 déc.) : « Promo flash » en premier, c'est ce qui s'affiche dans la liste des discussions avant l'ouverture.

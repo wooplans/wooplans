@@ -18,6 +18,13 @@
       "to": "2026-12-25"
     }
   ],
+  "upsell": {
+    "_note": "Offre de bienvenue (test de Tao, 17 déc. 2026) : Catalogue Premium à 9 900 FCFA pendant 72 h après l'achat de l'extrait à 4 900 FCFA (minLeadAmount 4 500 : marge sous 4 900). productId vide = désactivée.",
+    "price": 9900,
+    "productId": "",
+    "hours": 72,
+    "minLeadAmount": 4500
+  },
   "uemoa": {
     "productId": "prd_9cbatg",
     "countries": [

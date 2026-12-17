@@ -6,7 +6,7 @@ import { merciWhatsappText, orderCode } from "@/lib/order-code";
 import { syncLeadSales } from "@/lib/lead-sync";
 import { rateLimit } from "@/lib/rate-limit";
 import { INTENT_COOKIE } from "@/lib/session";
-import { deadlineLabel, RESERVED_COOKIE, RESERVED_COOKIE_MAX_AGE, reservedUntilForEmail } from "@/lib/catalogue-offer";
+import { buyerOfferForEmail, deadlineLabel, RESERVED_COOKIE, RESERVED_COOKIE_MAX_AGE } from "@/lib/catalogue-offer";
 
 /** Statut d'un achat du guide pour la page de remerciement : le lien de téléchargement apparaît dès le paiement confirmé. */
 export async function GET(request: NextRequest) {
@@ -40,15 +40,16 @@ export async function GET(request: NextRequest) {
   let waText: string | null = null;
   // Prix réservé du Catalogue Premium (promo flash 19 000 FCFA le jour J2) : affiché sur la page merci, et ce navigateur
   // est reconnu ensuite sur la page du catalogue (cookie wp_res = fiche prospect).
-  let reserved: { until: string; label: string } | null = null;
+  // Offre de bienvenue (9 900 FCFA, 72 h après l'extrait à 4 900) : affichée tout de suite, avec son prix.
+  let reserved: { until: string; label: string; price: number; upsell: boolean } | null = null;
   let prospectId: string | null = null;
   if (intent.status === "paid") {
     const prospect = intent.email
       ? await getDb().query.prospects.findFirst({ where: eq(schema.prospects.email, intent.email), columns: { id: true, name: true } }).catch(() => null)
       : null;
     prospectId = prospect?.id ?? null;
-    const until = intent.email ? await reservedUntilForEmail(intent.email).catch(() => null) : null;
-    if (until) reserved = { until: until.toISOString(), label: deadlineLabel(until) };
+    const buyerOffer = intent.email ? await buyerOfferForEmail(intent.email).catch(() => null) : null;
+    if (buyerOffer?.until) reserved = { until: buyerOffer.until.toISOString(), label: deadlineLabel(buyerOffer.until), price: buyerOffer.price, upsell: buyerOffer.tier === "upsell" };
     const offer = leadOfferByCta(intent.ctaId);
     const product = offer?.key === "extrait" ? "l'Extrait du Catalogue Premium" : "le Guide WooPlans des maisons";
     waText = merciWhatsappText({ product, code: orderCode(intent.id), name: prospect?.name });
