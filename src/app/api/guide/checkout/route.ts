@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb, schema } from "@/db";
 import { createChariowCheckout } from "@/lib/chariow";
+import { fallbackEmail } from "@/lib/fallback-email";
 import { randomId } from "@/lib/crypto";
 import { siteUrl } from "@/lib/env";
 import { parseHeardFrom } from "@/lib/guide";
@@ -23,12 +24,15 @@ export async function POST(request: NextRequest) {
   const offer = body.offer === "extrait" ? LEAD_OFFERS.extrait : LEAD_OFFERS.guide;
   if (!offer.productId) return NextResponse.json({ error: "Bientôt disponible." }, { status: 404 });
   const name = (body.name || "").trim().replace(/\s+/g, " ").slice(0, 100);
-  const email = normalizeEmail(body.email || "");
   const phone = (body.phone || "").replace(/\D/g, "");
+  // Email facultatif (décision de Tao, 21 déc. 2026) : sans email, adresse de repli propre au numéro (voir fallback-email),
+  // livraison et relances par WhatsApp.
+  const givenEmail = normalizeEmail(body.email || "");
+  const email = givenEmail || fallbackEmail(phone);
   const countryCode = (body.countryCode || "CM").toUpperCase().slice(0, 2);
   const heardFrom = parseHeardFrom(body.heardFrom);
   if (name.length < 2 || !EMAIL_RE.test(email) || phone.length < 6) {
-    return NextResponse.json({ error: "Merci de renseigner votre nom, un email valide et votre numéro WhatsApp." }, { status: 400 });
+    return NextResponse.json({ error: "Merci de renseigner votre nom et votre numéro WhatsApp (et un email valide si vous en donnez un)." }, { status: 400 });
   }
   if (!(await rateLimit(`lead:${clientIp(request.headers)}`, 15, 60 * 60 * 1000))) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez dans quelques minutes." }, { status: 429 });
@@ -71,7 +75,7 @@ export async function POST(request: NextRequest) {
       eventName: "InitiateCheckout",
       eventId,
       eventSourceUrl: siteUrl(offer.path),
-      user: { email, phone: internationalPhone(phone, countryCode), name, country: countryCode, externalId: visitorId },
+      user: { email: givenEmail || undefined, phone: internationalPhone(phone, countryCode), name, country: countryCode, externalId: visitorId },
       browser: metaBrowser,
       customData: { content_name: offer.name, content_ids: [offer.key === "guide" ? "guide-maisons" : "extrait-catalogue"], content_type: "product", value: offer.price, currency: "XAF" },
     });
