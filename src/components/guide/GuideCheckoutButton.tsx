@@ -16,7 +16,7 @@ function nationalNumber(raw: string, dial: string) {
 }
 
 /**
- * Achat du Guide des maisons : même formulaire que le plan et devis des fiches (nom, email, WhatsApp), titre et prix du
+ * Achat du Guide des maisons : même formulaire que le plan et devis des fiches (nom, WhatsApp, email facultatif), titre et prix du
  * guide. Aucun compte à rebours : le prix du guide est fixe.
  */
 const OFFER_TEXT = {
@@ -140,11 +140,6 @@ export function GuideCheckoutButton({
             <input id={`g-name-${ctaId}`} name="name" required minLength={2} autoComplete="name" placeholder="Kouame Diallo" className="input" />
           </div>
           <div>
-            <label className="label" htmlFor={`g-email-${ctaId}`}>Email</label>
-            <input id={`g-email-${ctaId}`} name="email" required type="email" inputMode="email" autoComplete="email" placeholder="vous@exemple.com" className="input" />
-            <p className="mt-1 text-xs text-muted">Même si votre email n&apos;est pas actif, vous recevez aussi sur WhatsApp.</p>
-          </div>
-          <div>
             <label className="label" htmlFor={`g-phone-${ctaId}`}>WhatsApp</label>
             <div className="flex gap-2">
               <div className="input relative flex w-auto shrink-0 items-center gap-1 pr-3 font-medium focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
@@ -169,6 +164,13 @@ export function GuideCheckoutButton({
               </div>
               <input id={`g-phone-${ctaId}`} name="phone" required type="tel" inputMode="tel" autoComplete="tel-national" placeholder={example} className="input min-w-0" />
             </div>
+          </div>
+          <div>
+            <label className="label" htmlFor={`g-email-${ctaId}`}>
+              Email <span className="font-normal text-muted">(facultatif)</span>
+            </label>
+            <input id={`g-email-${ctaId}`} name="email" type="email" inputMode="email" autoComplete="email" placeholder="vous@exemple.com" className="input" />
+            <p className="mt-1 text-xs text-muted">Sans email, vous recevez tout sur WhatsApp.</p>
           </div>
           {error ? <p className="rounded-xl bg-secondary/10 px-4 py-3 text-sm text-secondary">{error}</p> : null}
           <button type="submit" disabled={sending} className="btn-cta mt-1 w-full py-3.5 text-base">
