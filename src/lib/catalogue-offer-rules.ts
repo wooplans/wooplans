@@ -13,7 +13,8 @@
 
 export type Tier = "public" | "reserved" | "promo" | "upsell";
 
-export type PromoWindow = { id: string; from: string; to: string };
+/** price / productId : propres à cette promo (sinon ceux de « promo »). */
+export type PromoWindow = { id: string; from: string; to: string; price?: number; productId?: string };
 
 export type CatalogueConfig = {
   price: number;
@@ -82,7 +83,7 @@ export function chooseOffer(cfg: CatalogueConfig, input: { reservedUntil?: Date 
     return { tier: "upsell", price: cfg.upsell.price, productId: cfg.upsell.productId.trim(), until: input.upsellUntil };
   }
   if (input.promo) {
-    return { tier: "promo", price: cfg.promo.price, productId: cfg.promo.productId, until: new Date(Date.parse(`${input.promo.to}T00:00:00Z`) + DAY) };
+    return { tier: "promo", price: input.promo.price ?? cfg.promo.price, productId: input.promo.productId ?? cfg.promo.productId, until: new Date(Date.parse(`${input.promo.to}T00:00:00Z`) + DAY) };
   }
   if (input.reservedUntil && input.reservedUntil.getTime() > now.getTime()) {
     return { tier: "reserved", price: cfg.reserved.price, productId: cfg.reserved.productId, until: input.reservedUntil };

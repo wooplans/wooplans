@@ -39,6 +39,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Au quotidien",
     items: [
       { href: "/admin", label: "Tableau de bord", short: "Accueil", icon: "home" },
+      { href: "/admin/promo-noel", label: "Promo Noël", short: "Noël", icon: "star" },
       { href: "/admin/chantier", label: "Plans complets (relances)", short: "Chantiers", icon: "plans" },
       { href: "/admin/relances", label: "Relances WhatsApp", short: "Relances", icon: "whatsapp" },
       { href: "/admin/ventes", label: "Ventes", icon: "sales" },
@@ -149,7 +150,7 @@ export function AdminNav({ email, badges }: { email: string; badges?: Record<str
 
       {/* Téléphone : barre d'onglets */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-outline bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {TABS.map((item) => (
             <Link
               key={item.href}

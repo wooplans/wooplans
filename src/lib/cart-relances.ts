@@ -52,7 +52,7 @@ export function cartOffer(product: CartProduct, now: Date = new Date()): CartOff
     return {
       product,
       link: siteUrl(`/catalogue-premium?promo=${promo.id}&${utm("catalogue")}`),
-      price: formatFcfa(catalogue.promo.price),
+      price: formatFcfa(promo.price ?? catalogue.promo.price),
       strike: formatFcfa(catalogue.price),
       promoEnd: dayLabel(promo.to),
     };
