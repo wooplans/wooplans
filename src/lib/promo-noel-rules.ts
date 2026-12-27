@@ -47,6 +47,19 @@ export function noelContacts(candidates: NoelCandidate[], excluded: { emails: Se
   return [...byPhone.values()];
 }
 
+/**
+ * Garde seulement les personnes qui ont déjà écrit au numéro 653 (WhatsApp a bloqué le numéro 24 h après des envois à
+ * des inconnus, 25 déc. 2026). Ordre : segment, puis échange le plus récent.
+ */
+export function onlyExchanged<T extends NoelContact>(contacts: T[], lastInbound: Map<string, Date>) {
+  return contacts
+    .flatMap((c) => {
+      const wroteAt = lastInbound.get(phoneKey(c.phone));
+      return wroteAt ? [{ ...c, wroteAt }] : [];
+    })
+    .sort((a, b) => RANK[a.segment] - RANK[b.segment] || b.wroteAt.getTime() - a.wroteAt.getTime());
+}
+
 /** La 1re ligne est celle que WhatsApp montre avant l'ouverture : le prix et l'urgence d'abord. */
 export function noelMessage(input: { firstName: string; segment: NoelSegment; link: string; models: number | null }): string {
   const catalogue = input.models ? `${input.models} modèles` : "tous les modèles";
@@ -57,9 +70,9 @@ export function noelMessage(input: { firstName: string; segment: NoelSegment; li
   };
   return [
     "🎄 *9 900 FCFA aujourd'hui seulement* : le Catalogue Premium au prix le plus bas !",
-    `Joyeux Noël${input.firstName ? ` ${input.firstName}` : ""}, ici WOOPLANS.`,
+    `Joyeuses fêtes${input.firstName ? ` ${input.firstName}` : ""}, ici WOOPLANS.`,
     why[input.segment],
-    "Promo flash de Noël : *9 900 FCFA au lieu de 29 000 FCFA*. Elle prend fin aujourd'hui même, 25 décembre.",
+    "Promo de Noël : *9 900 FCFA au lieu de 29 000 FCFA*. Elle prend fin aujourd'hui même, 27 décembre.",
     `👉 Profitez-en ici : ${input.link}`,
   ].join("\n\n");
 }

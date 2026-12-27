@@ -14,7 +14,7 @@ const time = (d: Date | string) => new Date(d).toLocaleTimeString("fr-FR", { hou
 
 export default async function PromoNoelPage() {
   await requireAdmin();
-  const { pending, sent, paid, sample } = await noelBoard();
+  const { pending, sent, paid, sample, hidden, genukaDown } = await noelBoard();
   const count = (s: NoelSegment) => pending.filter((i) => i.segment === s).length;
   const total = paid.reduce((sum, s) => sum + s.amount, 0);
 
@@ -37,6 +37,10 @@ export default async function PromoNoelPage() {
       <p className="text-sm text-muted">
         Paniers : {count("panier")} · Extrait : {count("extrait")} · Guide : {count("guide")}. Les clients du catalogue sont déjà retirés.
       </p>
+      <p className="rounded-xl bg-amber-50 p-3 text-sm">
+        Seules les personnes qui ont déjà écrit au 653 sont affichées ({hidden} autres masquées). Envoyez par petites séries, avec des pauses.
+      </p>
+      {genukaDown ? <p className="text-sm font-semibold text-red-600">Historique WhatsApp incomplet pour le moment : rechargez la page.</p> : null}
 
       <details className="rounded-xl border border-outline bg-white p-3 text-sm">
         <summary className="cursor-pointer font-semibold">Voir le message</summary>
@@ -50,6 +54,7 @@ export default async function PromoNoelPage() {
               <div className="min-w-0">
                 <p className="truncate font-semibold">{i.name || "Sans nom"}</p>
                 <p className="text-xs text-muted">+{i.phone} · {NOEL_SEGMENT_LABEL[i.segment]}</p>
+                <p className="text-xs text-muted">Vous a écrit le {i.wroteAt.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Douala" })}</p>
               </div>
               <form action={skipNoel}>
                 <input type="hidden" name="id" value={i.key} />

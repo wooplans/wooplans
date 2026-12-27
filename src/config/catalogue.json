@@ -13,10 +13,10 @@
   },
   "promos": [
     {
-      "_note": "Promo flash de Noël (Tao, 25 déc. 2026) : 9 900 FCFA le jour de Noël seulement, produit CP 19K dont le prix Chariow est passé à 9 900. Remettre 19 000 dans Chariow dès le 26.",
+      "_note": "Promo flash de Noël (Tao, 25 déc. 2026, prolongée le 27 jusqu'au 27 inclus) : 9 900 FCFA, produit CP 19K dont le prix Chariow est passé à 9 900. Remettre 19 000 dans Chariow dès le 28.",
       "id": "noel",
       "from": "2026-12-25",
-      "to": "2026-12-25",
+      "to": "2026-12-27",
       "price": 9900,
       "productId": "prd_ytnf02e2"
     },
