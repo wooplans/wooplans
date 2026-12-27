@@ -3,11 +3,11 @@ import { getDb, schema } from "@/db";
 import { cartProduct, firstNameOf } from "@/lib/cart-relance-rules";
 import { catalogueOfferProductIds } from "@/lib/catalogue-offer";
 import { catalogueProductIds } from "@/lib/chariow";
-import { siteUrl } from "@/lib/env";
+import { getEnv, siteUrl } from "@/lib/env";
 import { LEAD_OFFERS } from "@/lib/lead-offers";
 import { OWNER_EMAILS } from "@/lib/owner-emails";
 import { countPublishedPlans } from "@/lib/plans";
-import { emailKey, noelContacts, noelMessage, phoneKey, type NoelCandidate, type NoelContact } from "@/lib/promo-noel-rules";
+import { emailKey, noelContacts, noelMessage, onlyExchanged, phoneKey, type NoelCandidate, type NoelContact } from "@/lib/promo-noel-rules";
 
 /** Une ligne de « settings » par numéro traité : aucune migration nécessaire. */
 const PREFIX = "promo_noel:";
@@ -16,7 +16,7 @@ export const NOEL_START = new Date("2026-12-25T00:00:00Z");
 const OLD_GUIDE_IDS = ["prd_cyvad4d0"];
 
 export type NoelMark = { status: "sent" | "skip"; at: string };
-export type NoelItem = NoelContact & { key: string; message: string; mark: NoelMark | null };
+export type NoelItem = NoelContact & { wroteAt: Date; key: string; message: string; mark: NoelMark | null };
 
 export const noelLink = () => siteUrl("/catalogue-premium?promo=noel&utm_source=relance&utm_medium=whatsapp&utm_campaign=noel9900");
 
@@ -35,6 +35,33 @@ export async function markNoel(key: string, status: NoelMark["status"] | null) {
   return true;
 }
 
+const GENUKA = "https://wa.genuka.com/api/v1";
+let genukaCache: { at: number; rows: [string, Date][] } | null = null;
+
+/** Contacts du 653 chez Genuka qui ont écrit au moins une fois (gardés 5 min). Null : Genuka indisponible. */
+async function genukaInbound(): Promise<[string, Date][] | null> {
+  if (genukaCache && Date.now() - genukaCache.at < 5 * 60_000) return genukaCache.rows;
+  const key = getEnv().GENUKA_API_KEY;
+  if (!key) return null;
+  const rows: [string, Date][] = [];
+  let cursor = "";
+  try {
+    for (let page = 0; page < 30; page++) {
+      const res = await fetch(`${GENUKA}/contacts?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { headers: { Authorization: `Bearer ${key}` } });
+      if (!res.ok) return null;
+      const json = (await res.json()) as { data?: { phone?: string; lastInboundAt?: string | null }[]; nextCursor?: string | null };
+      for (const c of json.data ?? []) if (c.phone && c.lastInboundAt) rows.push([phoneKey(c.phone), new Date(c.lastInboundAt)]);
+      cursor = json.nextCursor ?? "";
+      if (!cursor) break;
+    }
+  } catch (error) {
+    console.error("Promo Noël : contacts Genuka indisponibles", error);
+    return null;
+  }
+  genukaCache = { at: Date.now(), rows };
+  return rows;
+}
+
 export async function noelBoard() {
   const db = getDb();
   const catalogueIds = [...new Set([...catalogueProductIds(), ...catalogueOfferProductIds()])];
@@ -45,11 +72,15 @@ export async function noelBoard() {
   const [sales, prospects, members, marks, models] = await Promise.all([
     db.query.sales.findMany({ where: inArray(schema.sales.productId, [...catalogueIds, ...guideIds, extraitId]), columns: saleColumns, orderBy: desc(schema.sales.occurredAt) }),
     db.query.prospects.findMany({
-      columns: { name: true, email: true, phone: true, status: true, lastEvent: true, lastEventAt: true, amount: true, sequenceKind: true, waInvalidAt: true, waOptOutAt: true, pipelineStage: true },
+      columns: { name: true, email: true, phone: true, status: true, lastEvent: true, lastEventAt: true, amount: true, sequenceKind: true, waInvalidAt: true, waOptOutAt: true, pipelineStage: true, lastInboundAt: true, waRepliedAt: true },
     }),
     db.query.members.findMany({ where: eq(schema.members.status, "active"), columns: { email: true, phone: true } }),
     db.query.settings.findMany({ where: like(schema.settings.key, `${PREFIX}%`) }),
     countPublishedPlans(),
+  ]);
+  const [genuka, inboundMessages] = await Promise.all([
+    genukaInbound(),
+    db.query.waMessages.findMany({ where: eq(schema.waMessages.direction, "in"), columns: { phone: true, sentAt: true } }),
   ]);
 
   const excluded = { emails: new Set<string>(OWNER_EMAILS), phones: new Set<string>() };
@@ -79,7 +110,21 @@ export async function noelBoard() {
 
   const marked = new Map(marks.map((m) => [m.key.slice(PREFIX.length), m.value as NoelMark]));
   const link = noelLink();
-  const items: NoelItem[] = noelContacts(candidates, excluded).map((c) => {
+  // Qui a déjà écrit au 653 : Genuka, plus ce que le site a reçu lui-même (secours si Genuka ne répond pas).
+  const lastInbound = new Map<string, Date>();
+  const wrote = (phone: string | null, at: Date | null) => {
+    const k = phoneKey(phone);
+    if (!at || k.length < 8) return;
+    const prev = lastInbound.get(k);
+    if (!prev || prev < at) lastInbound.set(k, at);
+  };
+  for (const [k, at] of genuka ?? []) wrote(k, at);
+  for (const m of inboundMessages) wrote(m.phone, m.sentAt);
+  for (const p of prospects) wrote(p.phone, p.lastInboundAt ?? p.waRepliedAt);
+
+  const everyone = noelContacts(candidates, excluded);
+  const exchanged = onlyExchanged(everyone, lastInbound);
+  const items: NoelItem[] = exchanged.map((c) => {
     const key = phoneKey(c.phone);
     return { ...c, key, mark: marked.get(key) ?? null, message: noelMessage({ firstName: firstNameOf(c.name), segment: c.segment, link, models }) };
   });
@@ -91,10 +136,15 @@ export async function noelBoard() {
   });
   return {
     pending: items.filter((i) => !i.mark),
-    sent: items.filter((i) => i.mark?.status === "sent").sort((a, b) => b.mark!.at.localeCompare(a.mark!.at)),
+    sent: everyone
+      .map((c) => ({ ...c, key: phoneKey(c.phone), mark: marked.get(phoneKey(c.phone)) ?? null }))
+      .filter((i) => i.mark?.status === "sent").sort((a, b) => b.mark!.at.localeCompare(a.mark!.at)),
     paid: paid
       .filter((s) => !(OWNER_EMAILS as readonly string[]).includes(emailKey(s.email)))
       .map((s) => ({ ...s, contacted: marked.get(phoneKey(s.phone))?.status === "sent" })),
+    /** Jamais écrit au 653 : masqués. */
+    hidden: everyone.filter((c) => !lastInbound.has(phoneKey(c.phone)) && !marked.has(phoneKey(c.phone))).length,
+    genukaDown: !genuka,
     sample: noelMessage({ firstName: "Paul", segment: "panier", link, models }),
   };
 }

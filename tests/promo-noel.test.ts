@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { noelContacts, noelMessage, noelPhone } from "../src/lib/promo-noel-rules.ts";
+import { noelContacts, noelMessage, noelPhone, onlyExchanged } from "../src/lib/promo-noel-rules.ts";
 import { activePromo, chooseOffer } from "../src/lib/catalogue-offer-rules.ts";
 import { readFileSync } from "node:fs";
 
@@ -27,11 +27,17 @@ test("message : le prix et « aujourd'hui » en première ligne", () => {
   assert.match(text, /https:\/\/x/);
 });
 
-test("promo noel : 9 900 le 25 décembre seulement", () => {
+test("promo noel : 9 900 jusqu'au 27 décembre inclus", () => {
   const cfg = JSON.parse(readFileSync(new URL("../src/config/catalogue.json", import.meta.url), "utf8"));
-  const day = new Date("2026-12-25T12:00:00Z");
+  const day = new Date("2026-12-27T12:00:00Z");
   const offer = chooseOffer(cfg, { promo: activePromo(cfg.promos, "noel", day) }, day);
   assert.equal(offer.price, 9900);
   assert.equal(offer.productId, "prd_ytnf02e2");
-  assert.equal(activePromo(cfg.promos, "noel", new Date("2026-12-26T00:00:00Z")), null);
+  assert.equal(activePromo(cfg.promos, "noel", new Date("2026-12-28T00:00:00Z")), null);
+});
+
+test("seuls ceux qui ont écrit au 653 restent, échange récent d'abord", () => {
+  const list = noelContacts([c("guide", "237611111111"), c("guide", "237622222222"), c("guide", "237633333333")], { emails: new Set(), phones: new Set() });
+  const kept = onlyExchanged(list, new Map([["11111111", new Date("2026-12-01")], ["33333333", new Date("2026-12-20")]]));
+  assert.deepEqual(kept.map((i) => i.phone), ["237633333333", "237611111111"]);
 });
